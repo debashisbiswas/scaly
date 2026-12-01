@@ -4,6 +4,14 @@ import { Ionicons } from "@expo/vector-icons"
 import { Note as TonalNote } from "tonal"
 import { Host, Button } from "@expo/ui"
 import Storage from "expo-sqlite/kv-store"
+import Animated, {
+  Easing,
+  SharedValue,
+  useAnimatedStyle,
+  useSharedValue,
+  withSequence,
+  withTiming,
+} from "react-native-reanimated"
 
 import {
   AppState,
@@ -42,9 +50,24 @@ function SideToggleButton(props: {
   detail?: string
   active?: boolean
   icon: keyof typeof Ionicons.glyphMap
+  /**
+   * Progress (0–1) of a ring rippling out from the icon circle, e.g. on each
+   * metronome beat. The ring is brightest at 0 and invisible at 1.
+   */
+  pulse?: SharedValue<number>
   onPress?: () => void
   onSettingsPress?: () => void
 }) {
+  const { pulse } = props
+  const pulseStyle = useAnimatedStyle(() => {
+    const progress = pulse?.value ?? 1
+
+    return {
+      opacity: 1 - progress,
+      transform: [{ scale: 1 + progress * 0.6 }],
+    }
+  })
+
   return (
     <View
       style={{
@@ -61,23 +84,41 @@ function SideToggleButton(props: {
           opacity: props.active || props.onPress ? 1 : 0.65,
         }}
       >
-        <View
-          style={{
-            width: 38,
-            height: 38,
-            borderRadius: 19,
-            justifyContent: "center",
-            alignItems: "center",
-            backgroundColor: props.active ? "#b7bfcb" : "#d6dbe3",
-          }}
-        >
-          <Ionicons name={props.icon} size={20} color="#8992a0" />
+        <View>
+          {pulse ? (
+            <Animated.View
+              pointerEvents="none"
+              style={[
+                {
+                  position: "absolute",
+                  width: 38,
+                  height: 38,
+                  borderRadius: 19,
+                  borderWidth: 2,
+                  borderColor: "#8992a0",
+                },
+                pulseStyle,
+              ]}
+            />
+          ) : null}
+          <View
+            style={{
+              width: 38,
+              height: 38,
+              borderRadius: 19,
+              justifyContent: "center",
+              alignItems: "center",
+              backgroundColor: props.active ? "#b7bfcb" : "#d6dbe3",
+            }}
+          >
+            <Ionicons name={props.icon} size={20} color="#8992a0" />
+          </View>
         </View>
         <Text
           style={{
             fontSize: 15,
             color: "#7c8491",
-            fontWeight: props.active ? "600" : "500",
+            fontWeight: "500",
           }}
         >
           {props.label}
@@ -239,6 +280,7 @@ export default function Practice() {
   const [isDroneSettingsOpen, setIsDroneSettingsOpen] = useState(false)
   const metronomeRef = useRef<ReturnType<typeof createMetronome> | null>(null)
   const droneRef = useRef<ReturnType<typeof createDrone> | null>(null)
+  const metronomePulse = useSharedValue(1)
 
   const flow = typeof flowId === "string" ? getFlowById(flowId) : undefined
   const savedFlow =
@@ -381,7 +423,17 @@ export default function Practice() {
     }
 
     if (!metronomeRef.current) {
-      metronomeRef.current = createMetronome({ bpm: exercise.assignedTempo })
+      metronomeRef.current = createMetronome({
+        bpm: exercise.assignedTempo,
+        onBeat: () => {
+          // Jump straight to the brightest frame so the peak lands on the beat,
+          // then let the ring expand and fade.
+          metronomePulse.value = withSequence(
+            withTiming(0, { duration: 0 }),
+            withTiming(1, { duration: 450, easing: Easing.out(Easing.quad) }),
+          )
+        },
+      })
     }
 
     setIsMetronomeRunning(metronomeRef.current.toggle())
@@ -831,8 +883,8 @@ export default function Practice() {
             }}
           >
             <SideToggleButton
-              label="Note"
-              icon="eye-outline"
+              label="Staff"
+              icon="musical-notes-outline"
               active={showNotes}
               onPress={() => setShowNotes((previous) => !previous)}
             />
@@ -840,6 +892,7 @@ export default function Practice() {
               label="Metro"
               icon="timer-outline"
               active={isMetronomeRunning}
+              pulse={metronomePulse}
               onPress={handleMetronomeToggle}
             />
             <SideToggleButton

@@ -8,6 +8,8 @@ import {
 export type MetronomeOptions = {
   bpm: number
   volume?: number
+  /** Called on the JS thread when each scheduled click sounds. */
+  onBeat?: () => void
 }
 
 const MIN_GAIN = 0.0001
@@ -82,6 +84,7 @@ export function createMetronome(options: MetronomeOptions) {
   let audioContext: AudioContext | null = null
   let clickRender: Promise<AudioBuffer> | null = null
   let schedulerId: ReturnType<typeof setInterval> | null = null
+  const beatTimeoutIds = new Set<ReturnType<typeof setTimeout>>()
   let nextBeatTime = 0
   let startVersion = 0
   let running = false
@@ -106,6 +109,15 @@ export function createMetronome(options: MetronomeOptions) {
     }
 
     source.start(time)
+
+    if (options.onBeat) {
+      const delayMs = Math.max(0, (time - context.currentTime) * 1000)
+      const timeoutId = setTimeout(() => {
+        beatTimeoutIds.delete(timeoutId)
+        options.onBeat?.()
+      }, delayMs)
+      beatTimeoutIds.add(timeoutId)
+    }
   }
 
   const scheduler = (context: AudioContext, buffer: AudioBuffer) => {
@@ -122,6 +134,9 @@ export function createMetronome(options: MetronomeOptions) {
       clearInterval(schedulerId)
       schedulerId = null
     }
+
+    beatTimeoutIds.forEach(clearTimeout)
+    beatTimeoutIds.clear()
 
     running = false
   }
