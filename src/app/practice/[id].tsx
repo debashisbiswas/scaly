@@ -225,7 +225,7 @@ export default function Practice() {
   const [mainPanelHeight, setMainPanelHeight] = useState(0)
 
   const { id: flowId } = useLocalSearchParams<{ id: string }>()
-  const { flows, getFlowById, startEditingFlow } = useFlowStore()
+  const { flows, getFlowById } = useFlowStore()
   const [exerciseQueue, setExerciseQueue] = useState<
     ExerciseQueue.PracticeExercise[]
   >([])
@@ -616,10 +616,12 @@ export default function Practice() {
             <TopBarButton
               label="Edit"
               icon="create-outline"
-              onPress={() => {
-                startEditingFlow(savedFlow)
-                router.push("/choose-keys")
-              }}
+              onPress={() =>
+                router.push({
+                  pathname: "/flow-builder",
+                  params: { flowId: savedFlow.id },
+                })
+              }
             />
           ) : (
             <View style={{ width: 72 }} />

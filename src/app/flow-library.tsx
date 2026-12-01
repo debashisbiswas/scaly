@@ -110,14 +110,8 @@ async function loadFlowMastery(flow: Flow): Promise<FlowMasterySummary> {
 export default function FlowLibrary() {
   const router = useRouter()
   const { bottom: bottomInset } = useSafeAreaInsets()
-  const {
-    flows,
-    premadeFlows,
-    startEditingFlow,
-    deleteFlow,
-    deleteFlows,
-    reorderFlows,
-  } = useFlowStore()
+  const { flows, premadeFlows, deleteFlow, deleteFlows, reorderFlows } =
+    useFlowStore()
   const [activeTab, setActiveTab] = useState<LibraryTab>("saved")
   const [selectMode, setSelectMode] = useState(false)
   const [selectedFlowIds, setSelectedFlowIds] = useState<Set<string>>(
@@ -284,6 +278,23 @@ export default function FlowLibrary() {
               </Pressable>
             </View>
 
+            {!selectMode ? (
+              <View style={{ width: 42, height: 42, marginBottom: 5 }}>
+                <PanelIconButton
+                  accessibilityLabel="New flow"
+                  onPress={() => router.push("/flow-builder")}
+                >
+                  <SymbolView
+                    name={{ ios: "plus" }}
+                    fallback={<Ionicons name="add" color="#334155" size={24} />}
+                    size={19}
+                    tintColor="#334155"
+                    weight="semibold"
+                  />
+                </PanelIconButton>
+              </View>
+            ) : null}
+
             <View style={{ width: 42, height: 42, marginBottom: 5 }}>
               {activeTab === "saved" ? (
                 selectMode ? (
@@ -378,10 +389,11 @@ export default function FlowLibrary() {
                   onPlay={() => router.push(`/practice/${flow.id}`)}
                   {...(activeTab === "saved"
                     ? {
-                        onEdit: () => {
-                          startEditingFlow(flow)
-                          router.push("/choose-keys")
-                        },
+                        onEdit: () =>
+                          router.push({
+                            pathname: "/flow-builder",
+                            params: { flowId: flow.id },
+                          }),
                         onDelete: () => {
                           Alert.alert(
                             `Delete “${flow.name}”?`,
