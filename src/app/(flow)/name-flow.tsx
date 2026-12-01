@@ -42,7 +42,7 @@ export default function ChooseTempo() {
               return
             }
 
-            router.replace("/flow-library")
+            router.replace("/")
           } finally {
             setIsSaving(false)
           }
