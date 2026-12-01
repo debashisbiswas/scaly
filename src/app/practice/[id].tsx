@@ -1,5 +1,11 @@
 import { useLocalSearchParams, useRouter } from "expo-router"
-import { useEffect, useRef, useState } from "react"
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react"
 import { Ionicons } from "@expo/vector-icons"
 import { Note as TonalNote } from "tonal"
 import { Host, Button } from "@expo/ui"
@@ -23,6 +29,7 @@ import {
 } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
 
+import DroneWaveform from "@/components/DroneWaveform"
 import ExerciseSummaryPanel from "@/components/ExerciseSummaryPanel"
 import PracticeStaff from "@/components/PracticeStaff"
 import {
@@ -56,10 +63,24 @@ function SideToggleButton(props: {
    * metronome beat. The ring is brightest at 0 and invisible at 1.
    */
   pulse?: SharedValue<number>
+  /** Shown in place of the icon while active, cross-fading between them. */
+  activeContent?: ReactNode
   onPress?: () => void
   onSettingsPress?: () => void
 }) {
   const { pulse } = props
+  const activeProgress = useSharedValue(props.active ? 1 : 0)
+
+  useEffect(() => {
+    activeProgress.value = withTiming(props.active ? 1 : 0, { duration: 250 })
+  }, [props.active, activeProgress])
+
+  const iconStyle = useAnimatedStyle(() => ({
+    opacity: props.activeContent ? 1 - activeProgress.value : 1,
+  }))
+  const activeContentStyle = useAnimatedStyle(() => ({
+    opacity: activeProgress.value,
+  }))
   const pulseStyle = useAnimatedStyle(() => {
     const progress = pulse?.value ?? 1
 
@@ -112,7 +133,28 @@ function SideToggleButton(props: {
               backgroundColor: props.active ? "#b7bfcb" : "#d6dbe3",
             }}
           >
-            <Ionicons name={props.icon} size={20} color="#8992a0" />
+            <Animated.View style={iconStyle}>
+              <Ionicons name={props.icon} size={20} color="#8992a0" />
+            </Animated.View>
+            {props.activeContent ? (
+              <Animated.View
+                pointerEvents="none"
+                style={[
+                  {
+                    position: "absolute",
+                    top: 0,
+                    right: 0,
+                    bottom: 0,
+                    left: 0,
+                    justifyContent: "center",
+                    alignItems: "center",
+                  },
+                  activeContentStyle,
+                ]}
+              >
+                {props.activeContent}
+              </Animated.View>
+            ) : null}
           </View>
         </View>
         <Text
@@ -438,6 +480,11 @@ export default function Practice() {
     setIsMetronomeRunning(metronomeRef.current.toggle())
   }
 
+  const readDroneWaveform = useCallback(
+    (samples: Float32Array) => droneRef.current?.readWaveform(samples) ?? null,
+    [],
+  )
+
   const handleDroneToggle = () => {
     if (droneFrequency === null) {
       return
@@ -762,6 +809,15 @@ export default function Practice() {
               }
               icon="pulse-outline"
               active={isDroneRunning}
+              activeContent={
+                <DroneWaveform
+                  readWaveform={readDroneWaveform}
+                  active={isDroneRunning}
+                  width={26}
+                  height={16}
+                  color="#8992a0"
+                />
+              }
               onPress={handleDroneToggle}
               onSettingsPress={() => setIsDroneSettingsOpen(true)}
             />
