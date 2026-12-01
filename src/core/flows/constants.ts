@@ -10,38 +10,11 @@ export const KEY_SIGNATURE_OPTIONS = [
   ...FLAT_KEY_SIGNATURE_OPTIONS,
 ] as const
 
-const NOTE_NAMES = ["C", "D", "E", "F", "G", "A", "B"] as const
-
-export const NOTE_STEP_OPTIONS = (() => {
-  const steps: { label: string; vexflowKey: string }[] = []
-
-  for (let octave = 1; octave <= 7; octave += 1) {
-    for (const noteName of NOTE_NAMES) {
-      if (octave === 1 && noteName !== "B") {
-        continue
-      }
-
-      if (octave === 7 && noteName !== "C") {
-        continue
-      }
-
-      steps.push({
-        label: `${noteName}${octave}`,
-        vexflowKey: `${noteName.toLowerCase()}/${octave}`,
-      })
-    }
-  }
-
-  return steps
-})()
-
 export const CLEF_RANGE_CONFIG = {
   "Treble Clef": {
     staffClef: "treble",
     minPitch: "C3",
     maxPitch: "C7",
-    minStepLabel: "C3",
-    maxStepLabel: "C7",
     defaultLow: "G3",
     defaultHigh: "E5",
   },
@@ -49,8 +22,6 @@ export const CLEF_RANGE_CONFIG = {
     staffClef: "bass",
     minPitch: "Bb1",
     maxPitch: "G4",
-    minStepLabel: "B1",
-    maxStepLabel: "G4",
     defaultLow: "Bb1",
     defaultHigh: "G4",
   },

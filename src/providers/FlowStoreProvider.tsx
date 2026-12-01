@@ -65,7 +65,6 @@ async function listFlowsInSavedOrder() {
 
 type FlowStoreContextValue = {
   draft: FlowDraft.Shape
-  editingFlow: Flow | null
   flows: Flow[]
   premadeFlows: Flow[]
   getFlowById: (id: string) => Flow | undefined
@@ -294,7 +293,6 @@ export function FlowStoreProvider({ children }: PropsWithChildren) {
   const value = useMemo(
     () => ({
       draft,
-      editingFlow,
       flows,
       premadeFlows: PREMADE_FLOWS,
       getFlowById,
@@ -309,7 +307,6 @@ export function FlowStoreProvider({ children }: PropsWithChildren) {
     }),
     [
       draft,
-      editingFlow,
       flows,
       getFlowById,
       updateDraft,
