@@ -1,17 +1,12 @@
 import { useLocalSearchParams, useRouter } from "expo-router"
-import {
-  type ReactNode,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-} from "react"
+import { useEffect, useRef, useState } from "react"
 import { Ionicons } from "@expo/vector-icons"
 import { Note as TonalNote } from "tonal"
 import { Host, Button } from "@expo/ui"
 import Storage from "expo-sqlite/kv-store"
 import Animated, {
   Easing,
+  interpolateColor,
   SharedValue,
   useAnimatedStyle,
   useSharedValue,
@@ -29,7 +24,6 @@ import {
 } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
 
-import DroneWaveform from "@/components/DroneWaveform"
 import ExerciseSummaryPanel from "@/components/ExerciseSummaryPanel"
 import PracticeStaff from "@/components/PracticeStaff"
 import {
@@ -63,8 +57,6 @@ function SideToggleButton(props: {
    * metronome beat. The ring is brightest at 0 and invisible at 1.
    */
   pulse?: SharedValue<number>
-  /** Shown in place of the icon while active, cross-fading between them. */
-  activeContent?: ReactNode
   onPress?: () => void
   onSettingsPress?: () => void
 }) {
@@ -72,15 +64,28 @@ function SideToggleButton(props: {
   const activeProgress = useSharedValue(props.active ? 1 : 0)
 
   useEffect(() => {
-    activeProgress.value = withTiming(props.active ? 1 : 0, { duration: 250 })
+    activeProgress.value = withTiming(props.active ? 1 : 0, { duration: 150 })
   }, [props.active, activeProgress])
 
-  const iconStyle = useAnimatedStyle(() => ({
-    opacity: props.activeContent ? 1 - activeProgress.value : 1,
+  const circleStyle = useAnimatedStyle(() => ({
+    backgroundColor: interpolateColor(
+      activeProgress.value,
+      [0, 1],
+      ["#e4e7ec", "#3b4452"],
+    ),
   }))
-  const activeContentStyle = useAnimatedStyle(() => ({
+  // The white active icon fades in over the gray one.
+  const activeIconStyle = useAnimatedStyle(() => ({
     opacity: activeProgress.value,
   }))
+  const labelStyle = useAnimatedStyle(() => ({
+    color: interpolateColor(
+      activeProgress.value,
+      [0, 1],
+      ["#7c8491", "#252e3c"],
+    ),
+  }))
+
   const pulseStyle = useAnimatedStyle(() => {
     const progress = pulse?.value ?? 1
 
@@ -123,49 +128,29 @@ function SideToggleButton(props: {
               ]}
             />
           ) : null}
-          <View
-            style={{
-              width: 38,
-              height: 38,
-              borderRadius: 19,
-              justifyContent: "center",
-              alignItems: "center",
-              backgroundColor: props.active ? "#b7bfcb" : "#d6dbe3",
-            }}
+          <Animated.View
+            style={[
+              {
+                width: 38,
+                height: 38,
+                borderRadius: 19,
+                justifyContent: "center",
+                alignItems: "center",
+              },
+              circleStyle,
+            ]}
           >
-            <Animated.View style={iconStyle}>
-              <Ionicons name={props.icon} size={20} color="#8992a0" />
+            <Ionicons name={props.icon} size={20} color="#8992a0" />
+            <Animated.View style={[{ position: "absolute" }, activeIconStyle]}>
+              <Ionicons name={props.icon} size={20} color="#ffffff" />
             </Animated.View>
-            {props.activeContent ? (
-              <Animated.View
-                pointerEvents="none"
-                style={[
-                  {
-                    position: "absolute",
-                    top: 0,
-                    right: 0,
-                    bottom: 0,
-                    left: 0,
-                    justifyContent: "center",
-                    alignItems: "center",
-                  },
-                  activeContentStyle,
-                ]}
-              >
-                {props.activeContent}
-              </Animated.View>
-            ) : null}
-          </View>
+          </Animated.View>
         </View>
-        <Text
-          style={{
-            fontSize: 15,
-            color: "#7c8491",
-            fontWeight: "500",
-          }}
+        <Animated.Text
+          style={[{ fontSize: 15, fontWeight: "500" }, labelStyle]}
         >
           {props.label}
-        </Text>
+        </Animated.Text>
         {props.detail ? (
           <Text style={{ fontSize: 11, color: "#8a919d", marginTop: -3 }}>
             {props.detail}
@@ -479,11 +464,6 @@ export default function Practice() {
 
     setIsMetronomeRunning(metronomeRef.current.toggle())
   }
-
-  const readDroneWaveform = useCallback(
-    (samples: Float32Array) => droneRef.current?.readWaveform(samples) ?? null,
-    [],
-  )
 
   const handleDroneToggle = () => {
     if (droneFrequency === null) {
@@ -809,15 +789,6 @@ export default function Practice() {
               }
               icon="pulse-outline"
               active={isDroneRunning}
-              activeContent={
-                <DroneWaveform
-                  readWaveform={readDroneWaveform}
-                  active={isDroneRunning}
-                  width={26}
-                  height={16}
-                  color="#8992a0"
-                />
-              }
               onPress={handleDroneToggle}
               onSettingsPress={() => setIsDroneSettingsOpen(true)}
             />
@@ -888,11 +859,6 @@ export default function Practice() {
                 <Ionicons name="close" size={26} color="#596273" />
               </Pressable>
             </View>
-
-            <Text style={{ fontSize: 14, lineHeight: 20, color: "#667085" }}>
-              Choose your instrument&apos;s transposition. The exercise stays in
-              written pitch while the drone sounds at concert pitch.
-            </Text>
 
             <View style={{ gap: 8 }}>
               {DRONE_TRANSPOSITION_OPTIONS.map((option) => {
