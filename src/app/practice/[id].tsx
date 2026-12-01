@@ -23,6 +23,7 @@ import {
 } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
 
+import ExerciseSummaryPanel from "@/components/ExerciseSummaryPanel"
 import PracticeStaff from "@/components/PracticeStaff"
 import {
   expandFlowDraftToExerciseSpecs,
@@ -262,8 +263,6 @@ function assignTempoToQueueItem(
 export default function Practice() {
   const router = useRouter()
   const [showNotes, setShowNotes] = useState(false)
-  const [mainPanelWidth, setMainPanelWidth] = useState(0)
-  const [mainPanelHeight, setMainPanelHeight] = useState(0)
 
   const { id: flowId } = useLocalSearchParams<{ id: string }>()
   const { flows, getFlowById } = useFlowStore()
@@ -690,16 +689,6 @@ export default function Practice() {
             >
               After playing the exercise, mark how challenging it was below
             </Text>
-            <Text
-              style={{
-                textAlign: "center",
-                fontSize: 13,
-                color: "#7c8491",
-                marginBottom: 4,
-              }}
-            >
-              {`Randomizing ${exerciseQueue.length} exercise${exerciseQueue.length === 1 ? "" : "s"}`}
-            </Text>
           </View>
 
           <Host matchContents>
@@ -720,157 +709,22 @@ export default function Practice() {
             marginBottom: 12,
           }}
         >
-          <View
-            style={{ flex: 1 }}
-            onLayout={(event) => {
-              setMainPanelWidth(event.nativeEvent.layout.width)
-              setMainPanelHeight(event.nativeEvent.layout.height)
-            }}
-          >
-            {/* Center card */}
-            <View
-              style={{
-                flex: 1,
-                boxShadow: "0px 0px 10px rgba(0, 0, 0, 0.2)",
-                borderRadius: 12,
-                overflow: "hidden",
-                paddingHorizontal: 16,
-                paddingVertical: 12,
-                width: Math.max(0, mainPanelWidth - 2),
-                height: Math.max(0, mainPanelHeight - 2),
-              }}
-            >
-              {showNotes ? (
+          <View style={{ flex: 1 }}>
+            <ExerciseSummaryPanel
+              keyLabel={exercise.spec.key}
+              variantLabel={exerciseDefinition.variantLabel}
+              familyLabel={exerciseDefinition.familyLabel}
+              octaveCount={octaveCount}
+              tempo={assignedTempo}
+              showStaff={showNotes}
+              renderStaff={({ width, height }) => (
                 <PracticeStaff
                   exerciseSpec={exercise.spec}
-                  width={Math.max(0, mainPanelWidth - 2)}
-                  height={Math.max(0, mainPanelHeight - 2)}
+                  width={width}
+                  height={height}
                 />
-              ) : (
-                <View
-                  style={{
-                    flex: 1,
-                    flexDirection: "row",
-                    alignItems: "stretch",
-                    gap: 0,
-                  }}
-                >
-                  <View
-                    style={{
-                      flex: 1,
-                      justifyContent: "center",
-                      alignItems: "center",
-                      paddingHorizontal: 20,
-                    }}
-                  >
-                    <Text
-                      style={{
-                        fontSize: 72,
-                        lineHeight: 78,
-                        fontWeight: "700",
-                        color: "#1f2835",
-                        letterSpacing: -1.5,
-                        textAlign: "center",
-                      }}
-                    >
-                      {exercise.spec.key}
-                    </Text>
-                  </View>
-
-                  <View
-                    style={{
-                      width: 1,
-                      marginVertical: 24,
-                      backgroundColor: "#E5E7EB",
-                    }}
-                  />
-
-                  <View
-                    style={{
-                      flex: 1,
-                      justifyContent: "center",
-                      alignItems: "center",
-                      paddingHorizontal: 20,
-                    }}
-                  >
-                    <Text
-                      style={{
-                        fontSize: 28,
-                        lineHeight: 34,
-                        fontWeight: "600",
-                        color: "#4b5563",
-                        textAlign: "center",
-                      }}
-                    >
-                      {exerciseDefinition.variantLabel}
-                    </Text>
-                    <Text
-                      style={{
-                        fontSize: 20,
-                        lineHeight: 34,
-                        color: "#4b5563",
-                        textAlign: "center",
-                        marginTop: 8,
-                      }}
-                    >
-                      {exerciseDefinition.familyLabel}
-                    </Text>
-                    <Text
-                      style={{
-                        fontSize: 20,
-                        lineHeight: 26,
-                        color: "#6b7280",
-                        textAlign: "center",
-                        marginTop: 8,
-                      }}
-                    >
-                      {`${octaveCount} octave${octaveCount === 1 ? "" : "s"}`}
-                    </Text>
-                  </View>
-
-                  <View
-                    style={{
-                      width: 1,
-                      marginVertical: 24,
-                      backgroundColor: "#E5E7EB",
-                    }}
-                  />
-
-                  <View
-                    style={{
-                      flex: 1,
-                      justifyContent: "center",
-                      alignItems: "center",
-                      paddingHorizontal: 20,
-                    }}
-                  >
-                    <Text
-                      style={{
-                        fontSize: 48,
-                        lineHeight: 54,
-                        fontWeight: "700",
-                        color: "#1f2835",
-                        textAlign: "center",
-                      }}
-                    >
-                      {assignedTempo}
-                    </Text>
-                    <Text
-                      style={{
-                        fontSize: 18,
-                        lineHeight: 24,
-                        fontWeight: "600",
-                        color: "#6b7280",
-                        textAlign: "center",
-                        marginTop: 8,
-                      }}
-                    >
-                      BPM
-                    </Text>
-                  </View>
-                </View>
               )}
-            </View>
+            />
           </View>
 
           <View
