@@ -2,19 +2,32 @@
 
 This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
 
+## Layout
+
+This is an npm workspaces monorepo:
+
+- `apps/mobile`: the Expo app (`@scaly/mobile`)
+- `apps/server`: the Hono API server (`@scaly/server`). The mobile app
+  imports its `AppType` for a typed client (`apps/mobile/src/api/client.ts`),
+  and only ever with `import type`.
+
 ## Get started
 
-1. Install dependencies
+1. Install dependencies from the repo root
 
    ```bash
    npm install
    ```
 
-2. Start the app
+2. Start the app and/or the server
 
    ```bash
-   npx expo start
+   npm run mobile
+   npm run server
    ```
+
+`npm test`, `npm run typecheck` and `npm run lint` at the root run across all
+workspaces.
 
 In the output, you'll find options to open the app in a
 
