@@ -6,7 +6,3 @@ import { hc } from "hono/client"
 export function createApiClient(baseUrl: string) {
   return hc<AppType>(baseUrl)
 }
-
-export const api = createApiClient(
-  process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:3000",
-)

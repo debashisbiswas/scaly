@@ -10,6 +10,7 @@ import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 import { useDrizzleStudio } from "expo-drizzle-studio-plugin"
 import * as SQLite from "expo-sqlite"
 
+import { api, apiUrl } from "@/api"
 import { Flow } from "@/core/flows"
 import { Exercise } from "@/core/flows/exercise"
 import { ExercisePracticeStats } from "@/core/flows/exercisePracticeStats"
@@ -86,6 +87,16 @@ function PanelIconButton({
       </Pressable>
     </GlassView>
   )
+}
+
+// TEMP: server smoke test
+async function pingServer() {
+  try {
+    const res = await api.health.$get()
+    Alert.alert(`Server ${res.status}`, JSON.stringify(await res.json()))
+  } catch (error) {
+    Alert.alert("Server unreachable", `${apiUrl}\n\n${String(error)}`)
+  }
 }
 
 async function loadFlowMastery(flow: Flow): Promise<FlowMasterySummary> {
@@ -321,10 +332,18 @@ export default function FlowLibrary() {
                         image: "checkmark.circle",
                         attributes: { disabled: flows.length === 0 },
                       },
+                      // TEMP: server smoke test
+                      {
+                        id: "check-server",
+                        title: "Check Server",
+                        image: "network",
+                      },
                     ]}
                     onPressAction={({ nativeEvent }) => {
                       if (nativeEvent.event === "select") {
                         setSelectMode(true)
+                      } else if (nativeEvent.event === "check-server") {
+                        pingServer()
                       }
                     }}
                   >

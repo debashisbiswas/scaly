@@ -1,0 +1,8 @@
+# Only apps/server/Dockerfile builds from here; it copies what it needs.
+**/node_modules
+**/.expo
+**/dist
+.git
+apps/mobile/ios
+apps/mobile/android
+apps/mobile/assets
