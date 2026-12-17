@@ -9,6 +9,7 @@
     "mobile": "npm run start -w @scaly/mobile",
     "server": "npm run dev -w @scaly/server",
     "deploy:server": "fly deploy . --config apps/server/fly.toml --dockerfile apps/server/Dockerfile",
+    "db:up": "docker compose up -d --wait",
     "test": "npm run test --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "npm run lint --workspaces --if-present",

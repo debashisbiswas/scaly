@@ -1,0 +1,16 @@
+# Local Postgres for apps/server. Matches Fly Managed Postgres' default major
+# version. Port 5433 avoids clashing with other local Postgres instances.
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: scaly
+      POSTGRES_PASSWORD: scaly
+      POSTGRES_DB: scaly
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres:/var/lib/postgresql/data
+
+volumes:
+  postgres:
