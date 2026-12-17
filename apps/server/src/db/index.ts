@@ -1,8 +1,9 @@
 import { drizzle } from "drizzle-orm/node-postgres"
 import { Pool } from "pg"
+import * as schema from "./schema"
 
 // The pool connects lazily, so importing this doesn't require a database.
-const pool = new Pool({
+export const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
   // Recycle connections as Fly Managed Postgres recommends.
   maxLifetimeSeconds: 600,
@@ -16,4 +17,4 @@ pool.on("error", (error) => {
   console.error("idle database connection closed", error.message)
 })
 
-export const db = drizzle(pool)
+export const db = drizzle(pool, { schema })

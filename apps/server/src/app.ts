@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm"
 import { Hono } from "hono"
 import { logger } from "hono/logger"
+import { auth, requireSession } from "./auth"
 import { db } from "./db"
 
 export const app = new Hono()
@@ -17,5 +18,7 @@ export const app = new Hono()
       return c.json({ ok: false }, 503)
     }
   })
+  .on(["GET", "POST"], "/api/auth/*", (c) => auth.handler(c.req.raw))
+  .get("/me", requireSession, (c) => c.json({ user: c.get("user") }))
 
 export type AppType = typeof app

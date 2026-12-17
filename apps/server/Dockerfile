@@ -19,6 +19,7 @@ COPY apps/server/package.json apps/server/
 RUN npm ci --workspace @scaly/server --omit=dev
 
 COPY apps/server/src apps/server/src
+COPY apps/server/drizzle apps/server/drizzle
 
 WORKDIR /app/apps/server
 EXPOSE 3000

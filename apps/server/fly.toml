@@ -7,6 +7,11 @@
 app = 'scaly-api'
 primary_region = 'sjc'
 
+[deploy]
+  # Runs in a temporary machine with the new image before machines are
+  # replaced; a failed migration cancels the deploy.
+  release_command = 'npm run db:migrate'
+
 [http_service]
   internal_port = 3000
   force_https = true
