@@ -39,3 +39,6 @@ yarn-error.*
 # generated native folders
 /apps/mobile/ios
 /apps/mobile/android
+
+# direnv
+.direnv/
