@@ -11,6 +11,7 @@ import { useDrizzleStudio } from "expo-drizzle-studio-plugin"
 import * as SQLite from "expo-sqlite"
 
 import { api, apiUrl } from "@/api"
+import { authClient, signInWithApple } from "@/api/auth"
 import { Flow } from "@/core/flows"
 import { Exercise } from "@/core/flows/exercise"
 import { ExercisePracticeStats } from "@/core/flows/exercisePracticeStats"
@@ -92,10 +93,29 @@ function PanelIconButton({
 // TEMP: server smoke test
 async function pingServer() {
   try {
-    const res = await api.health.$get()
-    Alert.alert(`Server ${res.status}`, JSON.stringify(await res.json()))
+    const health = await api.health.$get()
+    const me = await api.me.$get()
+    Alert.alert(
+      `Server ${health.status}`,
+      `/me ${me.status}\n${JSON.stringify(await me.json(), null, 2)}`,
+    )
   } catch (error) {
     Alert.alert("Server unreachable", `${apiUrl}\n\n${String(error)}`)
+  }
+}
+
+// TEMP: until there's a proper account screen
+async function signInWithAppleFromMenu() {
+  try {
+    const { error } = await signInWithApple()
+    if (error) {
+      Alert.alert("Sign in failed", error.message ?? String(error.status))
+    }
+  } catch (error) {
+    if ((error as { code?: string }).code === "ERR_REQUEST_CANCELED") {
+      return
+    }
+    Alert.alert("Sign in failed", String(error))
   }
 }
 
@@ -137,6 +157,7 @@ export default function FlowLibrary() {
     useFlowStore()
   const [activeTab, setActiveTab] = useState<LibraryTab>("saved")
   const [selectMode, setSelectMode] = useState(false)
+  const { data: session } = authClient.useSession()
   const [selectedFlowIds, setSelectedFlowIds] = useState<Set<string>>(
     () => new Set(),
   )
@@ -332,18 +353,33 @@ export default function FlowLibrary() {
                         image: "checkmark.circle",
                         attributes: { disabled: flows.length === 0 },
                       },
-                      // TEMP: server smoke test
+                      // TEMP: server smoke test and sign-in
                       {
                         id: "check-server",
                         title: "Check Server",
                         image: "network",
                       },
+                      session
+                        ? {
+                            id: "sign-out",
+                            title: `Sign Out (${session.user.email})`,
+                            image: "rectangle.portrait.and.arrow.right",
+                          }
+                        : {
+                            id: "sign-in-apple",
+                            title: "Sign In with Apple",
+                            image: "apple.logo",
+                          },
                     ]}
                     onPressAction={({ nativeEvent }) => {
                       if (nativeEvent.event === "select") {
                         setSelectMode(true)
                       } else if (nativeEvent.event === "check-server") {
                         pingServer()
+                      } else if (nativeEvent.event === "sign-in-apple") {
+                        signInWithAppleFromMenu()
+                      } else if (nativeEvent.event === "sign-out") {
+                        authClient.signOut()
                       }
                     }}
                   >
