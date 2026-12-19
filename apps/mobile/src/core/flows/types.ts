@@ -8,7 +8,6 @@ export type Flow = {
   id: string
   name: string
   config: FlowDraft.Shape
-  progressPercent: number
   createdAt: string
   updatedAt: string
 }

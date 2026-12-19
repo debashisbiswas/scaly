@@ -9,6 +9,7 @@ import m0004 from './0004_worthless_human_fly.sql';
 import m0005 from './0005_slimy_otto_octavius.sql';
 import m0006 from './0006_eminent_human_robot.sql';
 import m0007 from './0007_huge_makkari.sql';
+import m0008 from './0008_whole_daimon_hellstrom.sql';
 
   export default {
     journal,
@@ -20,7 +21,8 @@ m0003,
 m0004,
 m0005,
 m0006,
-m0007
+m0007,
+m0008
     }
   }
   

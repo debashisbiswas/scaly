@@ -6,7 +6,6 @@ export const PREMADE_FLOWS: Flow[] = [
   {
     id: "flow-1",
     name: "First-year jury 2026",
-    progressPercent: 52,
     createdAt: PREMADE_TIMESTAMP,
     updatedAt: PREMADE_TIMESTAMP,
     config: {
@@ -23,7 +22,6 @@ export const PREMADE_FLOWS: Flow[] = [
   {
     id: "flow-2",
     name: "Triple-tonguing rhythms",
-    progressPercent: 41,
     createdAt: PREMADE_TIMESTAMP,
     updatedAt: PREMADE_TIMESTAMP,
     config: {
@@ -40,7 +38,6 @@ export const PREMADE_FLOWS: Flow[] = [
   {
     id: "flow-3",
     name: "All sharps",
-    progressPercent: 76,
     createdAt: PREMADE_TIMESTAMP,
     updatedAt: PREMADE_TIMESTAMP,
     config: {
@@ -57,7 +54,6 @@ export const PREMADE_FLOWS: Flow[] = [
   {
     id: "flow-4",
     name: "Third-octave scales",
-    progressPercent: 29,
     createdAt: PREMADE_TIMESTAMP,
     updatedAt: PREMADE_TIMESTAMP,
     config: {

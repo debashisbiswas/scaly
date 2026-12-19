@@ -14,7 +14,6 @@ export namespace Flow2 {
     id: string
     name: string
     config: FlowDraft.Shape
-    progressPercent: number
     createdAt: string
     updatedAt: string
   }
@@ -54,7 +53,6 @@ export namespace Flow2 {
         id: flowId,
         name: name.trim(),
         configJson: JSON.stringify(draft),
-        progressPercent: 0,
         createdAt: now,
         updatedAt: now,
       })
@@ -95,14 +93,12 @@ export namespace Flow2 {
     }
 
     const nextConfigJson = JSON.stringify(draft)
-    const configChanged = nextConfigJson !== JSON.stringify(existingFlow.config)
 
     await db
       .update(flows)
       .set({
         name: name.trim(),
         configJson: nextConfigJson,
-        progressPercent: configChanged ? 0 : existingFlow.progressPercent,
         updatedAt: now,
       })
       .where(eq(flows.id, flowId))
@@ -161,7 +157,6 @@ export namespace Flow2 {
       id: row.id,
       name: row.name,
       config: parseFlowDraft(row.configJson),
-      progressPercent: row.progressPercent,
       createdAt: toIsoString(row.createdAt),
       updatedAt: toIsoString(row.updatedAt),
     }
