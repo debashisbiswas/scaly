@@ -79,4 +79,25 @@ describe("practice notation", () => {
       getExerciseNotation(createExerciseSpec("major thirds", { octaves: 4 })),
     ).toEqual({ status: "unsupported" })
   })
+
+  it("spells Gb major with flats", () => {
+    const notation = getExerciseNotation(
+      createExerciseSpec("major", { key: "Gb" }),
+    )
+
+    expect(notation.status).toBe("ready")
+    if (notation.status === "ready") {
+      expect(notation.score.keySignature).toEqual({ fifths: -6 })
+      expect(
+        notation.score.measures
+          .flatMap((measure) => measure.notes)
+          .every(({ pitch }) => pitch.accidental !== 1),
+      ).toBe(true)
+      expect(notation.score.measures[0].notes[0].pitch).toEqual({
+        step: "G",
+        accidental: -1,
+        octave: 4,
+      })
+    }
+  })
 })

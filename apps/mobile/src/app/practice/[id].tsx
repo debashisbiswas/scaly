@@ -311,7 +311,7 @@ export default function Practice() {
   const exercise = PracticeSession.current(session)
   const tempo = exercise ? TempoSetting.practiceBpm(exercise.spec.tempo) : null
   const concertDroneFrequency = exercise
-    ? (TonalNote.freq(`${exercise.spec.key.split("/")[0]}4`) ?? null)
+    ? (TonalNote.freq(`${exercise.spec.key}4`) ?? null)
     : null
   const droneFrequency =
     concertDroneFrequency === null

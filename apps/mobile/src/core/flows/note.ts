@@ -31,12 +31,16 @@ export namespace Note {
     }
   }
 
-  export function fromKeySignature(key: string): Note.Shape | null {
-    // TODO: There's a tension here: we're representing keys as strings,
-    // but the six-accidental keys (F#/Gb) are ambiguous, so we're implicitly
-    // parsing it into F# here.
-    // Fix: don't represent keys as strings.
-    return fromLabel(key.split("/")[0])
+  // A key signature option names one tonic ("C") or several enharmonic
+  // spellings ("F#/Gb"). Each spelling is practiced as its own exercise.
+  export function tonicsForKeySignature(key: string): Note.Shape[] | null {
+    const tonics = key.split("/").map(fromLabel)
+
+    if (tonics.some((tonic) => tonic === null)) {
+      return null
+    }
+
+    return tonics as Note.Shape[]
   }
 
   export function pitchClass(note: Note.Shape) {

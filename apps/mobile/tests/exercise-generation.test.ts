@@ -97,4 +97,24 @@ describe("exercise generation", () => {
       "minor thirds",
     ])
   })
+
+  it("practices both spellings of F#/Gb where the key is reasonable", () => {
+    const draft: FlowDraft.Shape = {
+      keys: ["F#/Gb"],
+      clef: "Treble Clef",
+      range: { low: "F#4", high: "F#5" },
+      modes: ["Major", "Natural Minor"],
+      tempo: { kind: "single", bpm: 60 },
+    }
+
+    const generated = expandFlowDraftToExerciseSpecs(draft)
+
+    // Gb minor would need nine flats, so only F# minor is generated.
+    expect(generated.map((exercise) => [exercise.key, exercise.mode])).toEqual([
+      ["F#", "major"],
+      ["F#", "minor"],
+      ["Gb", "major"],
+    ])
+    expect(generated.every((exercise) => exercise.startOctave === 4)).toBe(true)
+  })
 })

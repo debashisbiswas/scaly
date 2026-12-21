@@ -51,15 +51,23 @@ describe("Note", () => {
     })
   })
 
-  describe("fromKeySignature", () => {
-    it("parses a slash key signature as first spelling", () => {
-      const actual = Note.fromKeySignature("F#/Gb")
-      expect(actual).toEqual({ name: "F", alter: "sharp" })
+  describe("tonicsForKeySignature", () => {
+    it("parses a single key signature", () => {
+      const actual = Note.tonicsForKeySignature("Bb")
+      expect(actual).toEqual([{ name: "B", alter: "flat" }])
+    })
+
+    it("parses every spelling of a slash key signature", () => {
+      const actual = Note.tonicsForKeySignature("F#/Gb")
+      expect(actual).toEqual([
+        { name: "F", alter: "sharp" },
+        { name: "G", alter: "flat" },
+      ])
     })
 
     it("returns null for invalid key signature", () => {
-      const actual = Note.fromKeySignature("H")
-      expect(actual).toBeNull()
+      expect(Note.tonicsForKeySignature("H")).toBeNull()
+      expect(Note.tonicsForKeySignature("F#/H")).toBeNull()
     })
   })
 })

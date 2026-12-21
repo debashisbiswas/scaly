@@ -72,15 +72,19 @@ export function expandFlowDraftToExerciseSpecs(
 
   const exerciseSpecs: GeneratedExerciseSpec[] = []
 
-  for (const key of canonicalKeys) {
-    const tonicNote = Note.fromKeySignature(key)
+  const tonicNotes = canonicalKeys.flatMap((key) => {
+    const tonics = Note.tonicsForKeySignature(key)
 
-    if (!tonicNote) {
+    if (!tonics) {
       throw new Error(
         `Cannot expand flow draft with invalid key signature: ${key}`,
       )
     }
 
+    return tonics
+  })
+
+  for (const tonicNote of tonicNotes) {
     const tonicKey = Note.fullName(tonicNote)
     const reasonableModes = getReasonableModes(tonicKey)
 
