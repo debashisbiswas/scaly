@@ -66,20 +66,6 @@ export namespace ExercisePracticeStats {
     return rows.map(serialize).at(0)
   }
 
-  export function getExercisePracticeWeight(stats: Shape | null) {
-    if (!stats || stats.totalAttempts <= 0) {
-      return 2.25
-    }
-
-    const total = stats.totalAttempts
-    const difficultyRatio =
-      (stats.againCount * 1 + stats.hardCount * 0.7 + stats.goodCount * 0.2) /
-      total
-    const familiarityBoost = Math.min(1, 4 / Math.sqrt(total + 1))
-
-    return 0.5 + difficultyRatio * 2.2 + familiarityBoost
-  }
-
   function serialize(row: typeof exercisePracticeStats.$inferSelect): Shape {
     return {
       exerciseId: row.exerciseId,

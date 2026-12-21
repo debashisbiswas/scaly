@@ -14,6 +14,16 @@ export namespace TempoSetting {
 
   export type Shape = Single | Range
 
+  export function practiceBpm(setting: Shape) {
+    if (setting.kind === "single") {
+      return setting.bpm
+    }
+
+    // A range here is one of the tempo buckets. Practicing at the bottom of the
+    // bucket keeps tempos looking even rather than something like 111 bpm.
+    return setting.minBpm
+  }
+
   export function expand(setting: Shape): Shape[] {
     if (setting.kind === "single") {
       return [setting]

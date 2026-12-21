@@ -26,15 +26,9 @@ import { SafeAreaView } from "react-native-safe-area-context"
 
 import ExerciseSummaryPanel from "@/components/ExerciseSummaryPanel"
 import PracticeStaff from "@/components/PracticeStaff"
-import {
-  expandFlowDraftToExerciseSpecs,
-  getExerciseDefinitionByMode,
-} from "@/core/flows"
-import { Exercise } from "@/core/flows/exercise"
+import { getExerciseDefinitionByMode } from "@/core/flows"
 import { ExercisePracticeStats } from "@/core/flows/exercisePracticeStats"
-import { toExerciseKey } from "@/core/flows/exerciseKey"
 import { useFlowStore } from "@/providers/FlowStoreProvider"
-import { ExerciseQueue } from "@/core/flows/exerciseQueue"
 import { createMetronome } from "@/core/metronome"
 import { createDrone } from "@/core/drone"
 import {
@@ -44,6 +38,8 @@ import {
   transposeDroneFrequency,
 } from "@/core/droneTransposition"
 import { TempoSetting } from "@/core/flows/tempo-setting"
+import { PracticeData } from "@/core/flows/practiceData"
+import { PracticeSession } from "@/core/flows/practiceSession"
 
 const DRONE_TRANSPOSITION_STORAGE_KEY = "practice.droneTransposition"
 
@@ -253,46 +249,15 @@ function DifficultyButtons(props: {
   )
 }
 
-function assignTempo(exerciseTempo: TempoSetting.Shape) {
-  if (exerciseTempo.kind === "single") {
-    return exerciseTempo.bpm
-  }
-
-  // Not well-named at the moment, but this is the exercise's tempo bucket.
-  // Returning the bottom tempo of the bucket to ensure tempos look even rather
-  // than assigning something like 111 bpm.
-  return exerciseTempo.minBpm
-}
-
-function assignTempoToQueueItem(
-  queue: ExerciseQueue.PracticeExercise[],
-  index: number,
-) {
-  const exercise = queue[index]
-
-  if (!exercise) {
-    return queue
-  }
-
-  const nextQueue = [...queue]
-  nextQueue[index] = {
-    ...exercise,
-    assignedTempo: assignTempo(exercise.spec.tempo),
-  }
-
-  return nextQueue
-}
-
 export default function Practice() {
   const router = useRouter()
   const [showNotes, setShowNotes] = useState(false)
 
   const { id: flowId } = useLocalSearchParams<{ id: string }>()
   const { flows, getFlowById } = useFlowStore()
-  const [exerciseQueue, setExerciseQueue] = useState<
-    ExerciseQueue.PracticeExercise[]
-  >([])
-  const [currentExerciseIndex, setCurrentExerciseIndex] = useState(0)
+  const [session, setSession] = useState<PracticeSession.Shape>(
+    PracticeSession.empty,
+  )
   const [isLoadingExercise, setIsLoadingExercise] = useState(true)
   const [isSavingRating, setIsSavingRating] = useState(false)
   const [isMetronomeRunning, setIsMetronomeRunning] = useState(false)
@@ -308,80 +273,43 @@ export default function Practice() {
   const savedFlow = flows.find((storedFlow) => storedFlow.id === flowId)
 
   useEffect(() => {
-    async function loadExerciseSpec() {
+    let cancelled = false
+
+    async function load() {
       setIsLoadingExercise(true)
 
-      if (!flow) {
-        setExerciseQueue([])
-        setCurrentExerciseIndex(0)
-        setIsLoadingExercise(false)
-        return
-      }
-
       try {
-        const generated = expandFlowDraftToExerciseSpecs(flow.config)
-        const storedExercises = await Exercise.list(flowId)
-        const storedExerciseIds = storedExercises.map((exercise) => exercise.id)
-        const storedStats =
-          await ExercisePracticeStats.listByExerciseIDs(storedExerciseIds)
-        const exerciseIdByKey = new Map(
-          storedExercises.map((exercise) => [
-            exercise.exerciseKey,
-            exercise.id,
-          ]),
-        )
-        const statsByExerciseId = new Map(
-          storedStats.map((stats) => [stats.exerciseId, stats]),
-        )
+        const queue = flow ? await PracticeData.loadQueue(flow) : []
 
-        console.log("[practice] loaded candidate exercises", {
-          flowId: flowId,
-          source: "flow-config",
-          candidateCount: generated.length,
-          persistedExerciseCount: storedExercises.length,
-          persistedStatsCount: storedStats.length,
-        })
-
-        const nextQueue = generated.map((spec) => {
-          const exerciseKey = toExerciseKey(spec)
-          const storedExerciseId = exerciseIdByKey.get(exerciseKey) ?? null
-
-          return {
-            id: storedExerciseId,
-            exerciseKey,
-            spec,
-            stats:
-              storedExerciseId !== null
-                ? (statsByExerciseId.get(storedExerciseId) ?? null)
-                : null,
-            assignedTempo: null,
-          }
-        })
-
-        const nextExerciseIndex = ExerciseQueue.pickWeightedExerciseIndex(
-          nextQueue,
-          -1,
-        )
-
-        setExerciseQueue(assignTempoToQueueItem(nextQueue, nextExerciseIndex))
-        setCurrentExerciseIndex(nextExerciseIndex)
-      } catch {
+        if (!cancelled) {
+          setSession(PracticeSession.start(queue))
+        }
+      } catch (error) {
         console.log("[practice] failed to load candidate exercises", {
           flowId: flowId,
           source: "flow-config",
+          error,
         })
 
-        setExerciseQueue([])
-        setCurrentExerciseIndex(0)
+        if (!cancelled) {
+          setSession(PracticeSession.empty)
+        }
       } finally {
-        setIsLoadingExercise(false)
+        if (!cancelled) {
+          setIsLoadingExercise(false)
+        }
       }
     }
 
-    loadExerciseSpec()
+    load()
+
+    return () => {
+      cancelled = true
+    }
   }, [flowId, flow])
 
-  const exercise = exerciseQueue[currentExerciseIndex] ?? null
+  const exercise = PracticeSession.current(session)
+  const tempo = exercise ? TempoSetting.practiceBpm(exercise.spec.tempo) : null
   const concertDroneFrequency = exercise
     ? (TonalNote.freq(`${exercise.spec.key.split("/")[0]}4`) ?? null)
     : null
@@ -424,13 +352,13 @@ export default function Practice() {
   }
 
   const handleMetronomeToggle = () => {
-    if (!exercise || exercise.assignedTempo === null) {
+    if (tempo === null) {
       return
     }
 
     if (!metronomeRef.current) {
       metronomeRef.current = createMetronome({
-        bpm: exercise.assignedTempo,
+        bpm: tempo,
         onBeat: () => {
           // Jump straight to the brightest frame so the peak lands on the beat,
           // then let the ring expand and fade.
@@ -458,10 +386,10 @@ export default function Practice() {
   }
 
   useEffect(() => {
-    if (exercise && exercise.assignedTempo !== null && metronomeRef.current) {
-      metronomeRef.current.setBpm(exercise.assignedTempo)
+    if (tempo !== null && metronomeRef.current) {
+      metronomeRef.current.setBpm(tempo)
     }
-  }, [exercise])
+  }, [tempo])
 
   useEffect(() => {
     if (droneFrequency !== null && droneRef.current) {
@@ -520,7 +448,7 @@ export default function Practice() {
     )
   }
 
-  if (exerciseQueue.length === 0) {
+  if (session.queue.length === 0) {
     return (
       <SafeAreaView
         style={{
@@ -564,87 +492,34 @@ export default function Practice() {
     )
   }
 
-  if (exercise.assignedTempo === null) {
-    return (
-      <View
-        style={{
-          flex: 1,
-          justifyContent: "center",
-          alignItems: "center",
-        }}
-      >
-        <Text style={{ fontSize: 32, color: "#202737" }}>
-          Loading exercise...
-        </Text>
-      </View>
-    )
-  }
-
-  const assignedTempo = exercise.assignedTempo
   const octaveCount = exercise.spec.octaves
   const exerciseDefinition = getExerciseDefinitionByMode(exercise.spec.mode)
 
-  const advanceToNextExercise = (
-    queue: ExerciseQueue.PracticeExercise[] = exerciseQueue,
-  ) => {
-    if (queue.length === 0 || !flow) {
-      return
-    }
-
-    const nextExerciseIndex = ExerciseQueue.pickWeightedExerciseIndex(
-      queue,
-      currentExerciseIndex,
-    )
-
-    setExerciseQueue(assignTempoToQueueItem(queue, nextExerciseIndex))
-    setCurrentExerciseIndex(nextExerciseIndex)
-  }
-
   const handleRate = async (rating: ExercisePracticeStats.Rating) => {
-    if (!flow || isSavingRating) {
+    if (isSavingRating) {
       return
     }
 
     setIsSavingRating(true)
 
     try {
-      const storedExercise = await Exercise.upsert(flowId, exercise.spec)
-
-      if (!storedExercise) {
-        throw new Error("Failed to upsert exercise.")
-      }
-
-      const nextStats = await ExercisePracticeStats.recordExerciseRating(
-        storedExercise.id,
-        rating,
-      )
-
-      if (!nextStats) {
-        throw new Error("Failed to record exercise rating.")
-      }
-
-      const nextQueue = [...exerciseQueue]
-      const currentExercise = nextQueue[currentExerciseIndex]
-
-      if (currentExercise) {
-        nextQueue[currentExerciseIndex] = {
-          ...currentExercise,
-          id: storedExercise.id,
-          exerciseKey: storedExercise.exerciseKey,
-          stats: nextStats,
-        }
-      }
+      const { exercise: storedExercise, stats } =
+        await PracticeData.persistRating(flowId, exercise.spec, rating)
 
       console.log("[practice] rating persisted", {
         flowId: flowId,
         exerciseId: storedExercise.id,
         exerciseKey: storedExercise.exerciseKey,
         rating,
-        totalAttempts: nextStats.totalAttempts,
+        totalAttempts: stats.totalAttempts,
         action: "advance_to_next_exercise",
       })
 
-      advanceToNextExercise(nextQueue)
+      setSession((previous) =>
+        PracticeSession.advance(
+          PracticeSession.applyRating(previous, storedExercise, stats),
+        ),
+      )
     } catch (error) {
       console.error("[practice] failed to persist rating", {
         flowId: flowId,
@@ -720,7 +595,7 @@ export default function Practice() {
               variantLabel={exerciseDefinition.variantLabel}
               familyLabel={exerciseDefinition.familyLabel}
               octaveCount={octaveCount}
-              tempo={assignedTempo}
+              tempo={TempoSetting.practiceBpm(exercise.spec.tempo)}
               showStaff={showNotes}
               renderStaff={({ width, height }) => (
                 <PracticeStaff

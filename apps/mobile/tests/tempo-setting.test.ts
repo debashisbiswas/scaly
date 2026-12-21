@@ -30,4 +30,16 @@ describe("TempoSetting", () => {
       ])
     })
   })
+
+  describe("practiceBpm", () => {
+    it("uses the bpm of a single tempo", () => {
+      expect(TempoSetting.practiceBpm({ kind: "single", bpm: 120 })).toBe(120)
+    })
+
+    it("uses the bottom of a tempo range", () => {
+      expect(
+        TempoSetting.practiceBpm({ kind: "range", minBpm: 108, maxBpm: 111 }),
+      ).toBe(108)
+    })
+  })
 })

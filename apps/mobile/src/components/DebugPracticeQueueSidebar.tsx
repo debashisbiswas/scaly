@@ -2,8 +2,7 @@ import {
   GeneratedExerciseSpec,
   getExerciseDefinitionByMode,
 } from "@/core/flows"
-import { ExercisePracticeStats } from "@/core/flows/exercisePracticeStats"
-import { ExerciseQueue } from "@/core/flows/exerciseQueue"
+import { PracticeSession } from "@/core/flows/practiceSession"
 import { Ionicons } from "@expo/vector-icons"
 import { useState, useEffect } from "react"
 import {
@@ -25,7 +24,7 @@ function formatTempoBucket(tempo: GeneratedExerciseSpec["tempo"]) {
 // An absolutely-positioned sidebar to show details about the current exercise
 // queue on the practice page.
 export function DebugPracticeQueueSidebar(props: {
-  queue: ExerciseQueue.PracticeExercise[]
+  queue: PracticeSession.PracticeExercise[]
   currentExerciseIndex: number
   flowConfig: unknown
 }) {
@@ -194,8 +193,7 @@ export function DebugPracticeQueueSidebar(props: {
               const exerciseDefinition = getExerciseDefinitionByMode(
                 queuedExercise.spec.mode,
               )
-              const weight =
-                ExercisePracticeStats.getExercisePracticeWeight(stats)
+              const weight = PracticeSession.getExercisePracticeWeight(stats)
               const octaveCount = queuedExercise.spec.octaves
               const octaveLabel = `${octaveCount} Octave${octaveCount === 1 ? "" : "s"}`
 
