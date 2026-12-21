@@ -253,10 +253,7 @@ function DifficultyButtons(props: {
   )
 }
 
-function assignTempo(
-  exerciseTempo: TempoSetting.Shape,
-  flowTempo: TempoSetting.Shape,
-) {
+function assignTempo(exerciseTempo: TempoSetting.Shape) {
   if (exerciseTempo.kind === "single") {
     return exerciseTempo.bpm
   }
@@ -270,7 +267,6 @@ function assignTempo(
 function assignTempoToQueueItem(
   queue: ExerciseQueue.PracticeExercise[],
   index: number,
-  flowTempo: TempoSetting.Shape,
 ) {
   const exercise = queue[index]
 
@@ -281,7 +277,7 @@ function assignTempoToQueueItem(
   const nextQueue = [...queue]
   nextQueue[index] = {
     ...exercise,
-    assignedTempo: assignTempo(exercise.spec.tempo, flowTempo),
+    assignedTempo: assignTempo(exercise.spec.tempo),
   }
 
   return nextQueue
@@ -308,21 +304,11 @@ export default function Practice() {
   const droneRef = useRef<ReturnType<typeof createDrone> | null>(null)
   const metronomePulse = useSharedValue(1)
 
-  const flow = typeof flowId === "string" ? getFlowById(flowId) : undefined
-  const savedFlow =
-    typeof flowId === "string"
-      ? flows.find((storedFlow) => storedFlow.id === flowId)
-      : undefined
+  const flow = getFlowById(flowId)
+  const savedFlow = flows.find((storedFlow) => storedFlow.id === flowId)
 
   useEffect(() => {
     async function loadExerciseSpec() {
-      if (typeof flowId !== "string") {
-        setExerciseQueue([])
-        setCurrentExerciseIndex(0)
-        setIsLoadingExercise(false)
-        return
-      }
-
       setIsLoadingExercise(true)
 
       if (!flow) {
@@ -377,13 +363,7 @@ export default function Practice() {
           -1,
         )
 
-        setExerciseQueue(
-          assignTempoToQueueItem(
-            nextQueue,
-            nextExerciseIndex,
-            flow.config.tempo,
-          ),
-        )
+        setExerciseQueue(assignTempoToQueueItem(nextQueue, nextExerciseIndex))
         setCurrentExerciseIndex(nextExerciseIndex)
       } catch {
         console.log("[practice] failed to load candidate exercises", {
@@ -616,14 +596,12 @@ export default function Practice() {
       currentExerciseIndex,
     )
 
-    setExerciseQueue(
-      assignTempoToQueueItem(queue, nextExerciseIndex, flow.config.tempo),
-    )
+    setExerciseQueue(assignTempoToQueueItem(queue, nextExerciseIndex))
     setCurrentExerciseIndex(nextExerciseIndex)
   }
 
   const handleRate = async (rating: ExercisePracticeStats.Rating) => {
-    if (typeof flowId !== "string" || !flow || isSavingRating) {
+    if (!flow || isSavingRating) {
       return
     }
 
