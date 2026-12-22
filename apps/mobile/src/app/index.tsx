@@ -10,7 +10,6 @@ import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 import { useDrizzleStudio } from "expo-drizzle-studio-plugin"
 import * as SQLite from "expo-sqlite"
 
-import { api, apiUrl } from "@/api"
 import { authClient, signInWithApple, signOut } from "@/api/auth"
 import { Flow, expandFlowDraftToExerciseSpecs } from "@/core/flows"
 import { PracticeData } from "@/core/flows/practiceData"
@@ -84,20 +83,6 @@ function PanelIconButton({
       </Pressable>
     </GlassView>
   )
-}
-
-// TEMP: server smoke test
-async function pingServer() {
-  try {
-    const health = await api.health.$get()
-    const me = await api.me.$get()
-    Alert.alert(
-      `Server ${health.status}`,
-      `/me ${me.status}\n${JSON.stringify(await me.json(), null, 2)}`,
-    )
-  } catch (error) {
-    Alert.alert("Server unreachable", `${apiUrl}\n\n${String(error)}`)
-  }
 }
 
 // TEMP: until there's a proper account screen
@@ -378,12 +363,7 @@ export default function FlowLibrary() {
                         image: "checkmark.circle",
                         attributes: { disabled: flows.length === 0 },
                       },
-                      // TEMP: server smoke test and sign-in
-                      {
-                        id: "check-server",
-                        title: "Check Server",
-                        image: "network",
-                      },
+                      // TEMP: sign-in, until there's a proper account screen
                       ...(session
                         ? [
                             {
@@ -415,8 +395,6 @@ export default function FlowLibrary() {
                     onPressAction={({ nativeEvent }) => {
                       if (nativeEvent.event === "select") {
                         setSelectMode(true)
-                      } else if (nativeEvent.event === "check-server") {
-                        pingServer()
                       } else if (nativeEvent.event === "sign-in-apple") {
                         signInWithAppleFromMenu()
                       } else if (nativeEvent.event === "sign-out") {
