@@ -37,12 +37,6 @@ describe("PracticeRating", () => {
     })
   })
 
-  describe("SELECTABLE_RATINGS", () => {
-    it("offers miss and pass", () => {
-      expect(PracticeRating.SELECTABLE_RATINGS).toEqual(["miss", "pass"])
-    })
-  })
-
   describe("isRating", () => {
     it("accepts only known ratings", () => {
       expect(PracticeRating.RATINGS.every(PracticeRating.isRating)).toBe(true)

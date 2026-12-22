@@ -4,13 +4,19 @@ import { Ionicons } from "@expo/vector-icons"
 import { Note as TonalNote } from "tonal"
 import { Host, Button } from "@expo/ui"
 import Storage from "expo-sqlite/kv-store"
+import * as Haptics from "expo-haptics"
+import { GestureDetector } from "react-native-gesture-handler"
 import Animated, {
+  DerivedValue,
   Easing,
+  Extrapolation,
+  interpolate,
   interpolateColor,
   SharedValue,
   useAnimatedStyle,
   useSharedValue,
   withSequence,
+  withSpring,
   withTiming,
 } from "react-native-reanimated"
 
@@ -26,6 +32,11 @@ import { SafeAreaView } from "react-native-safe-area-context"
 
 import ExerciseSummaryPanel from "@/components/ExerciseSummaryPanel"
 import { PANEL } from "@/components/flow-builder/theme"
+import {
+  type SwipeDirection,
+  SwipeTint,
+  useSwipeDecision,
+} from "@/components/SwipeDecision"
 import PracticeStaff from "@/components/PracticeStaff"
 import { getExerciseDefinitionByMode } from "@/core/flows"
 import { PracticeRating } from "@/core/flows/practiceRating"
@@ -208,52 +219,71 @@ function TopBarButton(props: {
 const SIDE_COLUMN_WIDTH = 74
 const EXERCISE_AREA_GAP = 10
 
-function DifficultyButtons(props: {
-  onRate: (rating: PracticeRating.Rating) => void
-  disabled?: boolean
-}) {
-  const buttons = PracticeRating.SELECTABLE_RATINGS.map((rating) => ({
-    rating,
-    ...PracticeRating.DEFINITIONS[rating],
-  }))
+// Which rating each swipe direction, and the button on that side, gives.
+const SWIPE_RATINGS = {
+  left: "miss",
+  right: "pass",
+} as const satisfies Record<SwipeDirection, PracticeRating.Rating>
 
+function RatingButton(props: {
+  direction: SwipeDirection
+  progress: DerivedValue<number>
+  onPress: (direction: SwipeDirection) => void
+}) {
+  const { direction, progress } = props
+  const rating = PracticeRating.DEFINITIONS[SWIPE_RATINGS[direction]]
+  const pressed = useSharedValue(0)
   const buttonSize = 70
 
+  // Grows as the card is dragged toward this button's side, and dips while
+  // pressed.
+  const style = useAnimatedStyle(() => {
+    const amount = direction === "right" ? progress.value : -progress.value
+
+    return {
+      transform: [
+        {
+          scale:
+            interpolate(amount, [0, 1], [1, 1.2], Extrapolation.CLAMP) -
+            pressed.value * 0.1,
+        },
+      ],
+    }
+  })
+
   return (
-    <View
-      style={{
-        flexDirection: "row",
-        justifyContent: "space-around",
-        alignItems: "center",
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={rating.label}
+      onPressIn={() => pressed.set(withTiming(1, { duration: 80 }))}
+      onPressOut={() => pressed.set(withSpring(0, { damping: 12 }))}
+      onPress={() => {
+        void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)
+        props.onPress(direction)
       }}
     >
-      {buttons.map((button) => (
-        <Pressable
-          key={button.rating}
-          accessibilityRole="button"
-          accessibilityLabel={button.label}
-          disabled={props.disabled}
-          style={{
+      <Animated.View
+        style={[
+          {
             width: buttonSize,
             height: buttonSize,
             borderRadius: buttonSize / 2,
             justifyContent: "center",
             alignItems: "center",
-            backgroundColor: button.color,
-            opacity: props.disabled ? 0.5 : 1,
-          }}
-          onPress={() => props.onRate(button.rating)}
-        >
-          {button.icon ? (
-            <Ionicons name={button.icon} size={34} color="#fff" />
-          ) : (
-            <Text style={{ color: "#fff", fontWeight: "700" }}>
-              {button.label}
-            </Text>
-          )}
-        </Pressable>
-      ))}
-    </View>
+            backgroundColor: rating.color,
+          },
+          style,
+        ]}
+      >
+        {rating.icon ? (
+          <Ionicons name={rating.icon} size={34} color="#fff" />
+        ) : (
+          <Text style={{ color: "#fff", fontWeight: "700" }}>
+            {rating.label}
+          </Text>
+        )}
+      </Animated.View>
+    </Pressable>
   )
 }
 
@@ -276,6 +306,7 @@ export default function Practice() {
   const metronomeRef = useRef<ReturnType<typeof createMetronome> | null>(null)
   const droneRef = useRef<ReturnType<typeof createDrone> | null>(null)
   const metronomePulse = useSharedValue(1)
+  const swipe = useSwipeDecision()
 
   const flow = getFlowById(flowId)
   const savedFlow = flows.find((storedFlow) => storedFlow.id === flowId)
@@ -503,9 +534,10 @@ export default function Practice() {
   const octaveCount = exercise.spec.octaves
   const exerciseDefinition = getExerciseDefinitionByMode(exercise.spec.mode)
 
+  // Resolves to whether the rating was saved and the session advanced.
   const handleRate = async (rating: PracticeRating.Rating) => {
     if (isSavingRating) {
-      return
+      return false
     }
 
     setIsSavingRating(true)
@@ -531,6 +563,8 @@ export default function Practice() {
           PracticeSession.applyRating(previous, practiceRating),
         ),
       )
+
+      return true
     } catch (error) {
       console.error("[practice] failed to persist rating", {
         flowId: flowId,
@@ -538,10 +572,16 @@ export default function Practice() {
         rating,
         error,
       })
+
+      return false
     } finally {
       setIsSavingRating(false)
     }
   }
+
+  const { gesture: swipeGesture, fling } = swipe.bind((direction) =>
+    handleRate(SWIPE_RATINGS[direction]),
+  )
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: PANEL }}>
@@ -601,23 +641,48 @@ export default function Practice() {
             marginBottom: 12,
           }}
         >
-          <View style={{ flex: 1, backgroundColor: "#fff", borderRadius: 14 }}>
-            <ExerciseSummaryPanel
-              keyLabel={exercise.spec.key}
-              variantLabel={exerciseDefinition.variantLabel}
-              familyLabel={exerciseDefinition.familyLabel}
-              octaveCount={octaveCount}
-              tempo={TempoSetting.practiceBpm(exercise.spec.tempo)}
-              showStaff={showNotes}
-              renderStaff={({ width, height }) => (
-                <PracticeStaff
-                  exerciseSpec={exercise.spec}
-                  width={width}
-                  height={height}
-                />
-              )}
-            />
-          </View>
+          <GestureDetector gesture={swipeGesture}>
+            <Animated.View
+              style={[
+                // Above the side column, so a card flung right passes over it
+                {
+                  flex: 1,
+                  backgroundColor: "#fff",
+                  borderRadius: 14,
+                  zIndex: 1,
+                },
+                swipe.cardStyle,
+              ]}
+            >
+              <ExerciseSummaryPanel
+                keyLabel={exercise.spec.key}
+                variantLabel={exerciseDefinition.variantLabel}
+                familyLabel={exerciseDefinition.familyLabel}
+                octaveCount={octaveCount}
+                tempo={TempoSetting.practiceBpm(exercise.spec.tempo)}
+                showStaff={showNotes}
+                renderStaff={({ width, height }) => (
+                  <PracticeStaff
+                    exerciseSpec={exercise.spec}
+                    width={width}
+                    height={height}
+                  />
+                )}
+              />
+              <SwipeTint
+                progress={swipe.progress}
+                direction="left"
+                color={PracticeRating.DEFINITIONS[SWIPE_RATINGS.left].color}
+                icon="close"
+              />
+              <SwipeTint
+                progress={swipe.progress}
+                direction="right"
+                color={PracticeRating.DEFINITIONS[SWIPE_RATINGS.right].color}
+                icon="checkmark"
+              />
+            </Animated.View>
+          </GestureDetector>
 
           <View
             style={{
@@ -662,7 +727,24 @@ export default function Practice() {
 
         {/* Inset by the side column so the buttons center under the exercise. */}
         <View style={{ marginRight: SIDE_COLUMN_WIDTH + EXERCISE_AREA_GAP }}>
-          <DifficultyButtons onRate={handleRate} disabled={isSavingRating} />
+          <View
+            style={{
+              flexDirection: "row",
+              justifyContent: "space-around",
+              alignItems: "center",
+            }}
+          >
+            <RatingButton
+              direction="left"
+              progress={swipe.progress}
+              onPress={fling}
+            />
+            <RatingButton
+              direction="right"
+              progress={swipe.progress}
+              onPress={fling}
+            />
+          </View>
         </View>
       </View>
 

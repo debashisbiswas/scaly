@@ -15,10 +15,10 @@ export namespace PracticeRating {
 
   export type Rating = (typeof RATINGS)[number]
 
-  // Everything the app needs to know about each rating, so changing the set
-  // of ratings happens here. Old ratings stay in the log forever, so a rating
-  // that is no longer offered still needs a definition to be read.
-  //   selectable: offered as a button when rating an exercise.
+  // Everything the app needs to know about each rating. Old ratings stay in
+  // the log forever, so a rating that is no longer offered still needs a
+  // definition to be read. Which ratings are offered is up to the practice
+  // page.
   //   difficulty: how hard the exercise was, from 0 (easy) to 1 (failed).
   //     Drives how often the exercise comes back.
   //   mastery: the 0-100 score a flow gets when this was an exercise's
@@ -29,7 +29,6 @@ export namespace PracticeRating {
       label: string
       icon?: keyof typeof Ionicons.glyphMap
       color: string
-      selectable: boolean
       difficulty: number
       mastery: number
     }
@@ -38,7 +37,6 @@ export namespace PracticeRating {
       label: "Missed",
       icon: "close",
       color: "#ef4f57",
-      selectable: true,
       difficulty: 1,
       mastery: 15,
     },
@@ -46,7 +44,6 @@ export namespace PracticeRating {
       label: "Got it",
       icon: "checkmark",
       color: "#18b57b",
-      selectable: true,
       difficulty: 0.1,
       mastery: 90,
     },
@@ -54,36 +51,28 @@ export namespace PracticeRating {
     again: {
       label: "Again",
       color: "#9199a6",
-      selectable: false,
       difficulty: 1,
       mastery: 15,
     },
     hard: {
       label: "Hard",
       color: "#ef4f57",
-      selectable: false,
       difficulty: 0.7,
       mastery: 45,
     },
     good: {
       label: "Good",
       color: "#f2ba19",
-      selectable: false,
       difficulty: 0.2,
       mastery: 80,
     },
     easy: {
       label: "Easy",
       color: "#18b57b",
-      selectable: false,
       difficulty: 0,
       mastery: 100,
     },
   }
-
-  export const SELECTABLE_RATINGS = RATINGS.filter(
-    (rating) => DEFINITIONS[rating].selectable,
-  )
 
   // What makes two exercises the same: the notes that are played. Clef and
   // tempo are left out; tempo is recorded per rating as bpm.
