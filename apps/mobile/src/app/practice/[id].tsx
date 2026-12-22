@@ -574,7 +574,7 @@ export default function Practice() {
                 marginVertical: 10,
               }}
             >
-              After playing the exercise, mark how challenging it was below
+              Play the exercise, then rate it below
             </Text>
           </View>
 
