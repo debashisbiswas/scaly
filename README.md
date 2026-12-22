@@ -1,83 +1,113 @@
-# Welcome to your Expo app 👋
+# Scaly
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+A practice app for scales and other exercises, built with Expo, plus a small
+API server for accounts and sync.
 
 ## Layout
 
 This is an npm workspaces monorepo:
 
-- `apps/mobile`: the Expo app (`@scaly/mobile`)
-- `apps/server`: the Hono API server (`@scaly/server`). The mobile app
-  imports its `AppType` for a typed client (`apps/mobile/src/api/client.ts`),
-  and only ever with `import type`.
+- `apps/mobile`: the Expo app (`@scaly/mobile`). Routes live in `src/app`
+  (expo-router); local data is SQLite through Drizzle (`src/db`).
+- `apps/server`: the Hono API server (`@scaly/server`), with Postgres through
+  Drizzle and better-auth for Sign in with Apple. The app imports its
+  `AppType` for a typed client (`apps/mobile/src/api/client.ts`), and only
+  ever with `import type`, so server code stays out of the app bundle.
 
-## Get started
+## Setup
 
-1. Install dependencies from the repo root
+1. Install dependencies from the repo root:
 
    ```bash
    npm install
    ```
 
-2. Start the app and/or the server
+2. Start a local Postgres (Docker, on port 5433) and set up the server:
 
    ```bash
-   npm run mobile
-   npm run server
+   npm run db:up
+   cp apps/server/.env.example apps/server/.env   # then set BETTER_AUTH_SECRET
+   npm run db:migrate -w @scaly/server
    ```
 
-`npm test`, `npm run typecheck` and `npm run lint` at the root run across all
-workspaces.
+3. Start the server and the app:
 
-In the output, you'll find options to open the app in a
+   ```bash
+   npm run server
+   npm run mobile
+   ```
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
+The app uses native modules (Sign in with Apple, `@expo/ui`, Liquid Glass),
+so it needs a [development build](https://docs.expo.dev/develop/development-builds/introduction/)
+rather than Expo Go: `npm run ios -w @scaly/mobile` builds and installs one.
 
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
+In development the app talks to the server on port 3000 of whichever host it
+reached Metro on, so simulators and devices on the same network work without
+configuration. Set `EXPO_PUBLIC_API_URL` to point it elsewhere. Release builds
+use `https://scaly-api.fly.dev`.
 
-## Get a fresh project
+`nix develop` gives a shell with `flyctl`; everything else comes from npm.
 
-When you're ready, run:
+## Everyday commands
+
+From the repo root, across all workspaces:
 
 ```bash
-npm run reset-project
+npm test
+npm run typecheck
+npm run lint
+npm run format
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+The server's database tests are skipped unless `DATABASE_URL` is set, e.g.
+run them from `apps/server` with its `.env` loaded.
 
-## Learn more
+## Database migrations
 
-To learn more about developing your project with Expo, look at the following resources:
+Both apps use Drizzle. After changing a `src/db/schema.ts`, generate a
+migration in that app:
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+```bash
+npm run db:generate -w @scaly/mobile   # or -w @scaly/server
+```
 
-## Notation harness
+- The app applies its migrations on launch (`drizzle/migrations.js`).
+- The server's are applied by `npm run db:migrate -w @scaly/server` locally,
+  and automatically on deploy (Fly's `release_command`); a failed migration
+  cancels the deploy.
 
-Use the local browser harness to iterate on VexFlow rendering without the React Native WebView layer.
+Migrations that have shipped (to TestFlight or production) must not be edited;
+add a new one instead.
 
-1. Install deps if needed:
+## Deploying
 
-   ```bash
-   npm install
-   ```
+```bash
+npm run deploy:server   # Fly; runs server migrations first
+npm run testflight -w @scaly/mobile
+```
 
-2. Start the harness:
+Deploy the server before shipping an app build that depends on new server
+routes or tables.
 
-   ```bash
-   npm run notation:harness
-   ```
+## Sync
 
-3. Open the local Vite URL and switch between Range staff / Practice staff renderers.
+Everything is saved on the device first and synced in the background once
+signed in: on launch and sign-in, when the app returns to the foreground, and
+a few seconds after a local change. The home screen's ⋯ menu shows when it
+last synced.
 
-Range rendering source lives in `src/notation/range.ts`, practice rendering source lives in `src/notation/practice.ts`, and the harness app lives in `tools/notation-harness`.
+- **Practice ratings** are an append-only log. Syncing is a union: the device
+  pushes ratings the server lacks and pulls new ones by a server-assigned
+  sequence cursor.
+- **Flows** sync whole: the most recently updated version wins. Deleting a
+  flow leaves a tombstone so the deletion reaches other devices, and order is
+  a fractional index per flow, so moving a flow only changes that flow.
+- Data made while signed out belongs to the first account that signs in on
+  that device.
 
-## Join the community
+## Notation
 
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+Staffs render inside WebViews. Practice exercises are generated as MusicXML
+and drawn with OpenSheetMusicDisplay (`src/core/music`), from a vendored copy
+that `npm run vendor:osmd -w @scaly/mobile` refreshes. The range picker and
+slur pattern staffs use VexFlow, loaded from a CDN (`src/notation`).
