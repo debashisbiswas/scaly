@@ -11,8 +11,7 @@ export namespace PracticeMetrics {
     currentStreak: number
     longestStreak: number
     ratedThisWeek: number
-    exercisesTried: number
-    fastestBpm: number | null
+    exercisesPracticed: number
   }
 
   // A day in the calendar, or null for days after today
@@ -231,11 +230,7 @@ export namespace PracticeMetrics {
       currentStreak: current,
       longestStreak: longest,
       ratedThisWeek,
-      exercisesTried: new Set(ratings.map(PracticeRating.exerciseKey)).size,
-      fastestBpm: ratings.reduce<number | null>(
-        (fastest, rating) => Math.max(fastest ?? 0, rating.bpm),
-        null,
-      ),
+      exercisesPracticed: new Set(ratings.map(PracticeRating.exerciseKey)).size,
     }
   }
 }

@@ -162,14 +162,14 @@ describe("exercisesToWorkOn", () => {
 })
 
 describe("summary", () => {
-  it("totals the week and the tempo", () => {
+  it("totals the week and exercises tried", () => {
     expect(
       PracticeMetrics.summary(
         [
           on(11, 21),
           on(11, 15),
           on(11, 14),
-          rating({ id: "legacy_x_0", bpm: 160, key: "G" }),
+          rating({ id: "legacy_x_0", key: "G" }),
         ],
         today,
       ),
@@ -177,8 +177,7 @@ describe("summary", () => {
       currentStreak: 1,
       longestStreak: 2,
       ratedThisWeek: 2,
-      exercisesTried: 2,
-      fastestBpm: 160,
+      exercisesPracticed: 2,
     })
   })
 })

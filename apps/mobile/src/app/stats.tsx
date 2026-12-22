@@ -273,14 +273,9 @@ function StatsContent(props: { ratings: PracticeRating.Shape[]; today: Date }) {
           detail="exercises played"
         />
         <StatTile
-          label="Exercises tried"
-          value={String(summary.exercisesTried)}
+          label="Exercises practiced"
+          value={String(summary.exercisesPracticed)}
           detail="so far"
-        />
-        <StatTile
-          label="Fastest tempo"
-          value={summary.fastestBpm === null ? "–" : String(summary.fastestBpm)}
-          detail="BPM"
         />
       </View>
 
