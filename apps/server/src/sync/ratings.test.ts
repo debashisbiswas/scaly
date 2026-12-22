@@ -41,7 +41,9 @@ describe("parseRatingsPush", () => {
     expect(
       parseRatingsPush({ ratings: [rating({ ratedAt: "yesterday" })] }),
     ).toBeNull()
-    expect(parseRatingsPush({ ratings: [{ ...rating(), id: undefined }] })).toBeNull()
+    expect(
+      parseRatingsPush({ ratings: [{ ...rating(), id: undefined }] }),
+    ).toBeNull()
   })
 
   it("rejects pushes over the page size", () => {

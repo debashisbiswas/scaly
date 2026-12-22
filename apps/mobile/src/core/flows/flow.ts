@@ -149,11 +149,18 @@ export namespace Flow2 {
     const current = rows
       .map((row) => ({ id: row.id, position: row.position ?? "" }))
       .sort(FlowOrder.compare)
+    // A flow pulled after the screen loaded isn't in orderedIds; keep it
+    // first, where it's shown once the screen reloads.
+    const ordered = new Set(orderedIds)
+    const fullOrder = [
+      ...current.filter((flow) => !ordered.has(flow.id)).map((flow) => flow.id),
+      ...orderedIds.filter((id) => rows.some((row) => row.id === id)),
+    ]
 
     await db.transaction(async (tx) => {
       for (const { id, position } of FlowOrder.planReorder(
         current,
-        orderedIds,
+        fullOrder,
       )) {
         await tx
           .update(flows)

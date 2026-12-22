@@ -4,12 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { app } from "../app"
 import { db } from "../db"
 import { user } from "../db/schema"
-import {
-  parseFlowsPush,
-  pullFlows,
-  pushFlows,
-  type WireFlow,
-} from "./flows"
+import { parseFlowsPush, pullFlows, pushFlows, type WireFlow } from "./flows"
 
 function wireFlow(overrides: Partial<WireFlow> = {}): WireFlow {
   return {

@@ -17,7 +17,10 @@ function reorder(
   const changes = FlowOrder.planReorder(current, orderedIds)
   const changed = new Map(changes.map((c) => [c.id, c.position]))
   const result = current
-    .map((flow) => ({ ...flow, position: changed.get(flow.id) ?? flow.position }))
+    .map((flow) => ({
+      ...flow,
+      position: changed.get(flow.id) ?? flow.position,
+    }))
     .sort(FlowOrder.compare)
     .map((flow) => flow.id)
 

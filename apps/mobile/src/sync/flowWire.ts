@@ -51,7 +51,13 @@ export namespace FlowWire {
   export function matches(local: Row, remote: WireFlow) {
     return (
       local.syncedAt !== null &&
-      JSON.stringify(fromRow(local)) === JSON.stringify(remote)
+      local.name === remote.name &&
+      local.configJson === remote.configJson &&
+      local.position === remote.position &&
+      local.createdAt.getTime() === Date.parse(remote.createdAt) &&
+      local.updatedAt.getTime() === Date.parse(remote.updatedAt) &&
+      (local.deletedAt?.getTime() ?? null) ===
+        (remote.deletedAt ? Date.parse(remote.deletedAt) : null)
     )
   }
 
