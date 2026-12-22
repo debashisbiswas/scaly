@@ -25,6 +25,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context"
 
 import ExerciseSummaryPanel from "@/components/ExerciseSummaryPanel"
+import { PANEL } from "@/components/flow-builder/theme"
 import PracticeStaff from "@/components/PracticeStaff"
 import { getExerciseDefinitionByMode } from "@/core/flows"
 import { PracticeRating } from "@/core/flows/practiceRating"
@@ -67,7 +68,7 @@ function SideToggleButton(props: {
     backgroundColor: interpolateColor(
       activeProgress.value,
       [0, 1],
-      ["#e4e7ec", "#3b4452"],
+      ["#ffffff", "#3b4452"],
     ),
   }))
   // The white active icon fades in over the gray one.
@@ -543,7 +544,7 @@ export default function Practice() {
   }
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: "#FFF" }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: PANEL }}>
       {/* Landscape has no top inset, so the top bar needs its own room. */}
       <View style={{ flex: 1, paddingTop: 16 }}>
         <View
@@ -600,7 +601,7 @@ export default function Practice() {
             marginBottom: 12,
           }}
         >
-          <View style={{ flex: 1 }}>
+          <View style={{ flex: 1, backgroundColor: "#fff", borderRadius: 14 }}>
             <ExerciseSummaryPanel
               keyLabel={exercise.spec.key}
               variantLabel={exerciseDefinition.variantLabel}
