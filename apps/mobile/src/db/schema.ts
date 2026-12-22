@@ -12,6 +12,9 @@ export const flows = sqliteTable("flows", {
   configJson: text("config_json").notNull(),
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
   updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
+  // The account the device's data belonged to when the flow was created, or
+  // null if none. Set once; editing a flow doesn't change its owner.
+  userId: text("user_id"),
 })
 
 // Legacy: only read by the practice ratings backfill. Drop in a later release.
@@ -67,7 +70,9 @@ export const exercisePracticeStats = sqliteTable(
 // Append-only log of every rating. An exercise is identified by what is
 // played (key, mode, start octave, octave count), so ratings count toward that
 // exercise in every flow. bpm is the tempo it was played at; flowId only
-// records which flow it was practiced in.
+// records which flow it was practiced in. userId is the account the device's
+// data belonged to when the rating was made, or null if none (signed out, or
+// migrated from the old tables); sync uses it to decide what goes where.
 export const practiceRatings = sqliteTable(
   "practice_ratings",
   {
@@ -80,6 +85,7 @@ export const practiceRatings = sqliteTable(
     flowId: text("flow_id"),
     rating: text("rating").notNull(),
     ratedAt: integer("rated_at", { mode: "timestamp_ms" }).notNull(),
+    userId: text("user_id"),
   },
   (table) => [
     index("practice_ratings_exercise_idx").on(

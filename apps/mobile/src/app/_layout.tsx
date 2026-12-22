@@ -5,6 +5,7 @@ import { useFonts } from "expo-font"
 import { Inter_600SemiBold } from "@expo-google-fonts/inter"
 import { GestureHandlerRootView } from "react-native-gesture-handler"
 
+import { useRememberSignedInAccount } from "@/api/auth"
 import { usePracticeRatingsBackfill } from "@/db/backfillPracticeRatings"
 import { useLogDbBootStatus } from "@/db/bootstrap"
 import { useDbMigrations } from "@/db/migrate"
@@ -23,6 +24,7 @@ export default function RootLayout() {
   const { success, error } = useDbMigrations()
   useLogDbBootStatus({ success, error })
   const isBackfillDone = usePracticeRatingsBackfill(success)
+  useRememberSignedInAccount()
 
   useEffect(() => {
     const fontsReady = fontsLoaded || Boolean(fontError)

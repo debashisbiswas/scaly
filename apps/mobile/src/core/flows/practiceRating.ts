@@ -88,6 +88,7 @@ export namespace PracticeRating {
     flowId: string | null
     rating: Rating
     ratedAt: Date
+    userId: string | null
   }
 
   // Ratings migrated from the old stats table have IDs with this prefix.
@@ -126,7 +127,7 @@ export namespace PracticeRating {
 
   export function create(
     spec: GeneratedExerciseSpec,
-    input: { flowId: string | null; rating: Rating },
+    input: { flowId: string | null; rating: Rating; userId: string | null },
     ratedAt: Date,
     id: string,
   ): Shape {
@@ -140,6 +141,7 @@ export namespace PracticeRating {
       flowId: input.flowId,
       rating: input.rating,
       ratedAt,
+      userId: input.userId,
     }
   }
 }

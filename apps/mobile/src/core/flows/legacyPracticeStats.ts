@@ -101,6 +101,7 @@ export namespace LegacyPracticeStats {
       bpm,
       flowId: row.flowId,
       rating,
+      userId: null,
       ratedAt: new Date(
         total === 1
           ? end

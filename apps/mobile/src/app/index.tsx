@@ -11,7 +11,7 @@ import { useDrizzleStudio } from "expo-drizzle-studio-plugin"
 import * as SQLite from "expo-sqlite"
 
 import { api, apiUrl } from "@/api"
-import { authClient, signInWithApple } from "@/api/auth"
+import { authClient, signInWithApple, signOut } from "@/api/auth"
 import { Flow, expandFlowDraftToExerciseSpecs } from "@/core/flows"
 import { PracticeData } from "@/core/flows/practiceData"
 import { PracticeRating } from "@/core/flows/practiceRating"
@@ -388,7 +388,7 @@ export default function FlowLibrary() {
                       } else if (nativeEvent.event === "sign-in-apple") {
                         signInWithAppleFromMenu()
                       } else if (nativeEvent.event === "sign-out") {
-                        authClient.signOut()
+                        signOut()
                       }
                     }}
                   >

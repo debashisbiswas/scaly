@@ -1,6 +1,7 @@
 import { and, inArray } from "drizzle-orm"
 import * as Crypto from "expo-crypto"
 
+import { LocalAccount } from "@/api/localAccount"
 import { db } from "@/db/client"
 import { practiceRatings } from "@/db/schema"
 
@@ -12,6 +13,11 @@ import {
 } from "./service"
 import { Flow } from "./types"
 
+// TODO: Ratings are read regardless of userId, so stats, practice weighting
+// and mastery would mix accounts if a second account signs in on this
+// device. Decide with sync's different-account handling: either filter here
+// (userId is the current account or null) or replace the device's data on
+// account switch.
 export namespace PracticeData {
   // Ratings that could count toward these specs. Narrowed by key and mode in
   // SQL; PracticeRating.matches does the exact filtering.
@@ -64,7 +70,7 @@ export namespace PracticeData {
   ) {
     const practiceRating = PracticeRating.create(
       spec,
-      { flowId, rating },
+      { flowId, rating, userId: await LocalAccount.userId() },
       new Date(),
       Crypto.randomUUID(),
     )
@@ -91,6 +97,7 @@ export namespace PracticeData {
       flowId: row.flowId,
       rating: row.rating,
       ratedAt: row.ratedAt,
+      userId: row.userId,
     }
   }
 }

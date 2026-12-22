@@ -27,7 +27,7 @@ function rating(
   return {
     ...PracticeRating.create(
       ratedSpec,
-      { flowId: "flow_1", rating: "good" },
+      { flowId: "flow_1", rating: "good", userId: null },
       new Date(1_000),
       `rating_${nextRatingId++}`,
     ),

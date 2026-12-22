@@ -11,6 +11,8 @@ import m0006 from "./0006_eminent_human_robot.sql"
 import m0007 from "./0007_huge_makkari.sql"
 import m0008 from "./0008_whole_daimon_hellstrom.sql"
 import m0009 from "./0009_charming_frank_castle.sql"
+import m0010 from "./0010_white_tiger_shark.sql"
+import m0011 from "./0011_large_bloodstorm.sql"
 
 export default {
   journal,
@@ -25,5 +27,7 @@ export default {
     m0007,
     m0008,
     m0009,
+    m0010,
+    m0011,
   },
 }

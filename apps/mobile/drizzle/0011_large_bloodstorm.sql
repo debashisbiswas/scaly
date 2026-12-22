@@ -1,0 +1,1 @@
+ALTER TABLE `flows` ADD `user_id` text;

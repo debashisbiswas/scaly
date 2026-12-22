@@ -18,6 +18,7 @@ function rating(
     flowId: "flow_1",
     rating: "pass",
     ratedAt: new Date(2026, 11, 21, 10),
+    userId: null,
     ...overrides,
   }
 }

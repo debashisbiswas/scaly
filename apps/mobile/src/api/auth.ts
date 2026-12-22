@@ -3,6 +3,9 @@ import { createAuthClient } from "better-auth/react"
 import * as AppleAuthentication from "expo-apple-authentication"
 import * as Crypto from "expo-crypto"
 import * as SecureStore from "expo-secure-store"
+import { useEffect } from "react"
+
+import { LocalAccount } from "./localAccount"
 import { apiUrl } from "./url"
 
 export const authClient = createAuthClient({
@@ -15,6 +18,32 @@ export const authClient = createAuthClient({
     }),
   ],
 })
+
+// Keeps LocalAccount pointed at whoever signs in. Mounted once at the root.
+export function useRememberSignedInAccount() {
+  const { data: session } = authClient.useSession()
+  const userId = session?.user.id
+
+  useEffect(() => {
+    if (userId) {
+      LocalAccount.remember(userId).catch((error) => {
+        console.error("[auth] failed to remember account", { error })
+      })
+    }
+  }, [userId])
+}
+
+// Only forgets the account once the server confirms the sign-out; a failed
+// sign-out (e.g. offline) leaves the user signed in.
+export async function signOut() {
+  const result = await authClient.signOut()
+
+  if (!result.error) {
+    await LocalAccount.forget()
+  }
+
+  return result
+}
 
 export async function signInWithApple() {
   // Echoed back inside Apple's ID token; the server checks it matches so a

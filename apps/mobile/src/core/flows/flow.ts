@@ -1,5 +1,6 @@
 import { desc, eq, inArray } from "drizzle-orm"
 
+import { LocalAccount } from "@/api/localAccount"
 import { db } from "@/db/client"
 import { flows } from "@/db/schema"
 
@@ -47,6 +48,7 @@ export namespace Flow2 {
     const now = new Date()
     const randomSuffix = Math.random().toString(36).slice(2, 8)
     const flowId = `flow_${now.getTime()}_${randomSuffix}`
+    const userId = await LocalAccount.userId()
 
     await db.transaction(async (tx) => {
       await tx.insert(flows).values({
@@ -55,6 +57,7 @@ export namespace Flow2 {
         configJson: JSON.stringify(draft),
         createdAt: now,
         updatedAt: now,
+        userId,
       })
     })
 

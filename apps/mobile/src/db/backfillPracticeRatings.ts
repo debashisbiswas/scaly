@@ -8,9 +8,9 @@ import { exercisePracticeStats, exercises, practiceRatings } from "@/db/schema"
 
 const BACKFILL_DONE_STORAGE_KEY = "db.practiceRatingsBackfilled"
 
-// 9 columns per row keeps each insert well under SQLite's bound parameter
-// limit.
-const ROWS_PER_INSERT = 100
+// 10 columns per row keeps each insert under SQLite's historical limit of 999
+// bound parameters.
+const ROWS_PER_INSERT = 90
 
 // Copies the old per-exercise totals into the practice_ratings log. Entries
 // have deterministic IDs and are inserted with ON CONFLICT DO NOTHING, so a

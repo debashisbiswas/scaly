@@ -1,0 +1,1 @@
+ALTER TABLE `practice_ratings` ADD `user_id` text;

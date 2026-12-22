@@ -18,7 +18,7 @@ describe("PracticeRating", () => {
     it("records the exercise and the tempo that was played", () => {
       const rating = PracticeRating.create(
         spec,
-        { flowId: "flow_1", rating: "hard" },
+        { flowId: "flow_1", rating: "hard", userId: "user_1" },
         new Date(1_000),
         "rating_1",
       )
@@ -33,6 +33,7 @@ describe("PracticeRating", () => {
         flowId: "flow_1",
         rating: "hard",
         ratedAt: new Date(1_000),
+        userId: "user_1",
       })
     })
   })
