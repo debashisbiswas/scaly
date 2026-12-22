@@ -544,7 +544,8 @@ export default function Practice() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: "#FFF" }}>
-      <View style={{ flex: 1 }}>
+      {/* Landscape has no top inset, so the top bar needs its own room. */}
+      <View style={{ flex: 1, paddingTop: 16 }}>
         <View
           style={{
             flexDirection: "row",
