@@ -16,7 +16,7 @@
     in
     {
       devShells = forAllSystems (pkgs: {
-        default = pkgs.mkShell {
+        default = pkgs.mkShellNoCC {
           packages = [
             # Upstream tests fail in the darwin build sandbox
             # (TestVersionWithoutHostname), and fresh unstable bumps aren't
