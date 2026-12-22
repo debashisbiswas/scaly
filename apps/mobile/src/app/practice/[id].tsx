@@ -52,6 +52,7 @@ import {
 import { TempoSetting } from "@/core/flows/tempo-setting"
 import { PracticeData } from "@/core/flows/practiceData"
 import { PracticeSession } from "@/core/flows/practiceSession"
+import { BackgroundSync } from "@/sync/backgroundSync"
 
 const DRONE_TRANSPOSITION_STORAGE_KEY = "practice.droneTransposition"
 
@@ -557,6 +558,7 @@ export default function Practice() {
         rating,
         action: "advance_to_next_exercise",
       })
+      BackgroundSync.requestSoon()
 
       setSession((previous) =>
         PracticeSession.advance(

@@ -1,5 +1,14 @@
 import { relations } from "drizzle-orm"
-import { pgTable, text, timestamp, boolean, index } from "drizzle-orm/pg-core"
+import {
+  bigserial,
+  boolean,
+  index,
+  integer,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+} from "drizzle-orm/pg-core"
 
 export const user = pgTable("user", {
   id: text("id").primaryKey(),
@@ -71,6 +80,34 @@ export const verification = pgTable(
       .notNull(),
   },
   (table) => [index("verification_identifier_idx").on(table.identifier)],
+)
+
+// The append-only practice rating log, synced from devices. A rating's id is
+// unique per user, not globally (migrated ratings have device-generated ids),
+// so (user_id, id) is the identity. seq orders ratings as the server received
+// them and is the cursor devices pull from.
+export const practiceRating = pgTable(
+  "practice_rating",
+  {
+    seq: bigserial("seq", { mode: "number" }).primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    id: text("id").notNull(),
+    key: text("key").notNull(),
+    mode: text("mode").notNull(),
+    startOctave: integer("start_octave").notNull(),
+    octaves: integer("octaves").notNull(),
+    bpm: integer("bpm").notNull(),
+    flowId: text("flow_id"),
+    rating: text("rating").notNull(),
+    ratedAt: timestamp("rated_at").notNull(),
+    receivedAt: timestamp("received_at").defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("practice_rating_user_id_id_idx").on(table.userId, table.id),
+    index("practice_rating_user_id_seq_idx").on(table.userId, table.seq),
+  ],
 )
 
 export const userRelations = relations(user, ({ many }) => ({

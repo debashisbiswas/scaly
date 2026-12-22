@@ -1,4 +1,5 @@
 import { desc, eq, inArray } from "drizzle-orm"
+import * as Crypto from "expo-crypto"
 
 import { LocalAccount } from "@/api/localAccount"
 import { db } from "@/db/client"
@@ -46,8 +47,8 @@ export namespace Flow2 {
     const generated = expandFlowDraftToExerciseSpecs(draft)
 
     const now = new Date()
-    const randomSuffix = Math.random().toString(36).slice(2, 8)
-    const flowId = `flow_${now.getTime()}_${randomSuffix}`
+    // Older flows have "flow_<ms>_<random>" IDs; they stay as they are.
+    const flowId = Crypto.randomUUID()
     const userId = await LocalAccount.userId()
 
     await db.transaction(async (tx) => {

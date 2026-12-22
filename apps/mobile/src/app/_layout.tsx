@@ -9,6 +9,7 @@ import { useRememberSignedInAccount } from "@/api/auth"
 import { usePracticeRatingsBackfill } from "@/db/backfillPracticeRatings"
 import { useLogDbBootStatus } from "@/db/bootstrap"
 import { useDbMigrations } from "@/db/migrate"
+import { useBackgroundSync } from "@/sync/backgroundSync"
 import { FlowStoreProvider } from "@/providers/FlowStoreProvider"
 import { fullScreenGestureEnabled } from "@/config"
 
@@ -25,6 +26,7 @@ export default function RootLayout() {
   useLogDbBootStatus({ success, error })
   const isBackfillDone = usePracticeRatingsBackfill(success)
   useRememberSignedInAccount()
+  useBackgroundSync()
 
   useEffect(() => {
     const fontsReady = fontsLoaded || Boolean(fontError)

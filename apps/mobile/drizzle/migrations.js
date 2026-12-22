@@ -13,6 +13,7 @@ import m0008 from "./0008_whole_daimon_hellstrom.sql"
 import m0009 from "./0009_charming_frank_castle.sql"
 import m0010 from "./0010_white_tiger_shark.sql"
 import m0011 from "./0011_large_bloodstorm.sql"
+import m0012 from "./0012_wakeful_titania.sql"
 
 export default {
   journal,
@@ -29,5 +30,6 @@ export default {
     m0009,
     m0010,
     m0011,
+    m0012,
   },
 }

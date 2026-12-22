@@ -1,0 +1,1 @@
+ALTER TABLE `practice_ratings` ADD `synced_at` integer;

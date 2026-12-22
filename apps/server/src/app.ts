@@ -3,6 +3,7 @@ import { Hono } from "hono"
 import { logger } from "hono/logger"
 import { auth, requireSession } from "./auth"
 import { db } from "./db"
+import { sync } from "./sync"
 
 export const app = new Hono()
   .use(logger())
@@ -20,5 +21,7 @@ export const app = new Hono()
   })
   .on(["GET", "POST"], "/api/auth/*", (c) => auth.handler(c.req.raw))
   .get("/me", requireSession, (c) => c.json({ user: c.get("user") }))
+  .route("/sync", sync)
 
 export type AppType = typeof app
+export type { WireRating } from "./sync"

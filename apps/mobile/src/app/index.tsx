@@ -1,5 +1,5 @@
 import { useFocusEffect, useRouter } from "expo-router"
-import { useCallback, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import { Alert, Pressable, StyleSheet, Text, View } from "react-native"
 import Ionicons from "@expo/vector-icons/Ionicons"
 import { LinearGradient } from "expo-linear-gradient"
@@ -22,6 +22,8 @@ import {
 } from "@/components/FlowLibraryCard"
 import { SortableGrid } from "@/components/SortableGrid"
 import { useFlowStore } from "@/providers/FlowStoreProvider"
+import { BackgroundSync, useSyncStatus } from "@/sync/backgroundSync"
+import { describeSyncStatus } from "@/sync/syncStatus"
 
 type LibraryTab = "saved" | "premade"
 
@@ -113,6 +115,21 @@ async function signInWithAppleFromMenu() {
   }
 }
 
+async function loadMasteryByFlowId(flows: Flow[]) {
+  const summaries = await Promise.all(
+    flows.map(async (flow) => {
+      try {
+        return [flow.id, await loadFlowMastery(flow)] as const
+      } catch (error) {
+        console.error("[db] failed to load flow mastery:", error)
+        return [flow.id, { kind: "unavailable" }] as const
+      }
+    }),
+  )
+
+  return Object.fromEntries(summaries) as Record<string, FlowMasterySummary>
+}
+
 async function loadFlowMastery(flow: Flow): Promise<FlowMasterySummary> {
   const specs = expandFlowDraftToExerciseSpecs(flow.config)
   const queue = PracticeSession.buildQueue(
@@ -147,6 +164,9 @@ export default function FlowLibrary() {
     useFlowStore()
   const [activeTab, setActiveTab] = useState<LibraryTab>("saved")
   const [selectMode, setSelectMode] = useState(false)
+  const syncStatus = useSyncStatus()
+  // Captured when the menu opens, so "Synced 5 min ago" is current there
+  const [menuOpenedAt, setMenuOpenedAt] = useState(() => new Date())
   const { data: session } = authClient.useSession()
   const [selectedFlowIds, setSelectedFlowIds] = useState<Set<string>>(
     () => new Set(),
@@ -210,26 +230,22 @@ export default function FlowLibrary() {
     })
   }
 
+  // Reload mastery so it includes ratings pulled from other devices
+  useEffect(
+    () =>
+      BackgroundSync.onPulled(() => {
+        void loadMasteryByFlowId(displayedFlows).then(setMasteryByFlowId)
+      }),
+    [displayedFlows],
+  )
+
   useFocusEffect(
     useCallback(() => {
       let active = true
 
-      async function loadDisplayedFlowMastery() {
-        const summaries = await Promise.all(
-          displayedFlows.map(async (flow) => {
-            try {
-              return [flow.id, await loadFlowMastery(flow)] as const
-            } catch (error) {
-              console.error("[db] failed to load flow mastery:", error)
-              return [flow.id, { kind: "unavailable" }] as const
-            }
-          }),
-        )
-
-        if (active) setMasteryByFlowId(Object.fromEntries(summaries))
-      }
-
-      void loadDisplayedFlowMastery()
+      void loadMasteryByFlowId(displayedFlows).then((mastery) => {
+        if (active) setMasteryByFlowId(mastery)
+      })
       return () => {
         active = false
       }
@@ -368,6 +384,21 @@ export default function FlowLibrary() {
                         title: "Check Server",
                         image: "network",
                       },
+                      ...(session
+                        ? [
+                            {
+                              id: "sync-status",
+                              title: describeSyncStatus(
+                                syncStatus,
+                                menuOpenedAt,
+                              ),
+                              image: syncStatus.failing
+                                ? "exclamationmark.icloud"
+                                : "checkmark.icloud",
+                              attributes: { disabled: true },
+                            } as const,
+                          ]
+                        : []),
                       session
                         ? {
                             id: "sign-out",
@@ -380,6 +411,7 @@ export default function FlowLibrary() {
                             image: "apple.logo",
                           },
                     ]}
+                    onOpenMenu={() => setMenuOpenedAt(new Date())}
                     onPressAction={({ nativeEvent }) => {
                       if (nativeEvent.event === "select") {
                         setSelectMode(true)

@@ -86,6 +86,9 @@ export const practiceRatings = sqliteTable(
     rating: text("rating").notNull(),
     ratedAt: integer("rated_at", { mode: "timestamp_ms" }).notNull(),
     userId: text("user_id"),
+    // When this rating was last confirmed to be on the server; null until
+    // pushed. Local bookkeeping only, never synced.
+    syncedAt: integer("synced_at", { mode: "timestamp_ms" }),
   },
   (table) => [
     index("practice_ratings_exercise_idx").on(
