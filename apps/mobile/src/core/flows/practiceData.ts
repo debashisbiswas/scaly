@@ -1,5 +1,10 @@
-import { Exercise } from "./exercise"
-import { ExercisePracticeStats } from "./exercisePracticeStats"
+import { and, inArray } from "drizzle-orm"
+import * as Crypto from "expo-crypto"
+
+import { db } from "@/db/client"
+import { practiceRatings } from "@/db/schema"
+
+import { PracticeRating } from "./practiceRating"
 import { PracticeSession } from "./practiceSession"
 import {
   expandFlowDraftToExerciseSpecs,
@@ -8,44 +13,78 @@ import {
 import { Flow } from "./types"
 
 export namespace PracticeData {
+  // Ratings that could count toward these specs. Narrowed by key and mode in
+  // SQL; PracticeRating.matches does the exact filtering.
+  export async function listRatings(specs: GeneratedExerciseSpec[]) {
+    if (specs.length === 0) {
+      return []
+    }
+
+    const rows = await db
+      .select()
+      .from(practiceRatings)
+      .where(
+        and(
+          inArray(practiceRatings.key, [
+            ...new Set(specs.map((spec) => spec.key)),
+          ]),
+          inArray(practiceRatings.mode, [
+            ...new Set(specs.map((spec) => spec.mode)),
+          ]),
+        ),
+      )
+
+    return rows.map(serialize).filter((rating) => rating !== null)
+  }
+
   export async function loadQueue(flow: Flow) {
     const specs = expandFlowDraftToExerciseSpecs(flow.config)
-    const storedExercises = await Exercise.list(flow.id)
-    const storedStats = await ExercisePracticeStats.listByExerciseIDs(
-      storedExercises.map((exercise) => exercise.id),
-    )
+    const ratings = await listRatings(specs)
 
     console.log("[practice] loaded candidate exercises", {
       flowId: flow.id,
       source: "flow-config",
       candidateCount: specs.length,
-      persistedExerciseCount: storedExercises.length,
-      persistedStatsCount: storedStats.length,
+      ratingCount: ratings.length,
     })
 
-    return PracticeSession.buildQueue(specs, storedExercises, storedStats)
+    return PracticeSession.buildQueue(specs, ratings)
   }
 
   export async function persistRating(
     flowId: string,
     spec: GeneratedExerciseSpec,
-    rating: ExercisePracticeStats.Rating,
+    rating: PracticeRating.Rating,
   ) {
-    const exercise = await Exercise.upsert(flowId, spec)
-
-    if (!exercise) {
-      throw new Error("Failed to upsert exercise.")
-    }
-
-    const stats = await ExercisePracticeStats.recordExerciseRating(
-      exercise.id,
-      rating,
+    const practiceRating = PracticeRating.create(
+      spec,
+      { flowId, rating },
+      new Date(),
+      Crypto.randomUUID(),
     )
 
-    if (!stats) {
-      throw new Error("Failed to record exercise rating.")
+    await db.insert(practiceRatings).values(practiceRating)
+
+    return practiceRating
+  }
+
+  function serialize(
+    row: typeof practiceRatings.$inferSelect,
+  ): PracticeRating.Shape | null {
+    if (!PracticeRating.isRating(row.rating)) {
+      return null
     }
 
-    return { exercise, stats }
+    return {
+      id: row.id,
+      key: row.key,
+      mode: row.mode as GeneratedExerciseSpec["mode"],
+      startOctave: row.startOctave,
+      octaves: row.octaves,
+      bpm: row.bpm,
+      flowId: row.flowId,
+      rating: row.rating,
+      ratedAt: row.ratedAt,
+    }
   }
 }

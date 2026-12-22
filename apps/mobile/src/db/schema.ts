@@ -14,6 +14,7 @@ export const flows = sqliteTable("flows", {
   updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
 })
 
+// Legacy: only read by the practice ratings backfill. Drop in a later release.
 export const exercises = sqliteTable(
   "exercises",
   {
@@ -41,6 +42,7 @@ export const exercises = sqliteTable(
   ],
 )
 
+// Legacy: only read by the practice ratings backfill. Drop in a later release.
 export const exercisePracticeStats = sqliteTable(
   "exercise_practice_stats",
   {
@@ -59,5 +61,33 @@ export const exercisePracticeStats = sqliteTable(
   },
   (table) => [
     index("exercise_practice_stats_last_rated_idx").on(table.lastRatedAt),
+  ],
+)
+
+// Append-only log of every rating. An exercise is identified by what is
+// played (key, mode, start octave, octave count), so ratings count toward that
+// exercise in every flow. bpm is the tempo it was played at; flowId only
+// records which flow it was practiced in.
+export const practiceRatings = sqliteTable(
+  "practice_ratings",
+  {
+    id: text("id").primaryKey(),
+    key: text("key").notNull(),
+    mode: text("mode").notNull(),
+    startOctave: integer("start_octave").notNull(),
+    octaves: integer("octaves").notNull(),
+    bpm: integer("bpm").notNull(),
+    flowId: text("flow_id"),
+    rating: text("rating").notNull(),
+    ratedAt: integer("rated_at", { mode: "timestamp_ms" }).notNull(),
+  },
+  (table) => [
+    index("practice_ratings_exercise_idx").on(
+      table.key,
+      table.mode,
+      table.startOctave,
+      table.octaves,
+    ),
+    index("practice_ratings_rated_at_idx").on(table.ratedAt),
   ],
 )

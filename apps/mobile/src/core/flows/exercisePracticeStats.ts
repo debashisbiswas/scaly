@@ -1,83 +1,50 @@
-import { inArray, sql } from "drizzle-orm"
+import type { PracticeRating } from "./practiceRating"
 
-import { db } from "@/db/client"
-import { exercisePracticeStats } from "@/db/schema"
-
+// Per-exercise totals, derived from the rating log rather than stored.
 export namespace ExercisePracticeStats {
-  export type Rating = "again" | "hard" | "good" | "easy"
-
   export type Shape = {
-    exerciseId: string
     totalAttempts: number
     againCount: number
     hardCount: number
     goodCount: number
     easyCount: number
-    lastRating: Rating | null
+    lastRating: PracticeRating.Rating | null
     lastRatedAt: Date | null
-    createdAt: Date
-    updatedAt: Date
   }
 
-  export async function listByExerciseIDs(exerciseIds: string[]) {
-    const rows = await db
-      .select()
-      .from(exercisePracticeStats)
-      .where(inArray(exercisePracticeStats.exerciseId, exerciseIds))
-
-    return rows.map(serialize)
-  }
-
-  export async function recordExerciseRating(
-    exerciseId: string,
-    rating: Rating,
-  ) {
-    const now = new Date()
-
-    const rows = await db
-      .insert(exercisePracticeStats)
-      .values({
-        exerciseId,
-        totalAttempts: 1,
-        againCount: rating === "again" ? 1 : 0,
-        hardCount: rating === "hard" ? 1 : 0,
-        goodCount: rating === "good" ? 1 : 0,
-        easyCount: rating === "easy" ? 1 : 0,
-        lastRating: rating,
-        lastRatedAt: now,
-        createdAt: now,
-        updatedAt: now,
-      })
-      .onConflictDoUpdate({
-        target: [exercisePracticeStats.exerciseId],
-        set: {
-          totalAttempts: sql`${exercisePracticeStats.totalAttempts} + 1`,
-          againCount: sql`${exercisePracticeStats.againCount} + ${rating === "again" ? 1 : 0}`,
-          hardCount: sql`${exercisePracticeStats.hardCount} + ${rating === "hard" ? 1 : 0}`,
-          goodCount: sql`${exercisePracticeStats.goodCount} + ${rating === "good" ? 1 : 0}`,
-          easyCount: sql`${exercisePracticeStats.easyCount} + ${rating === "easy" ? 1 : 0}`,
-          lastRating: rating,
-          lastRatedAt: now,
-          updatedAt: now,
-        },
-      })
-      .returning()
-
-    return rows.map(serialize).at(0)
-  }
-
-  function serialize(row: typeof exercisePracticeStats.$inferSelect): Shape {
-    return {
-      exerciseId: row.exerciseId,
-      totalAttempts: row.totalAttempts,
-      againCount: row.againCount,
-      hardCount: row.hardCount,
-      goodCount: row.goodCount,
-      easyCount: row.easyCount,
-      lastRating: (row.lastRating as Rating | null) ?? null,
-      lastRatedAt: row.lastRatedAt,
-      createdAt: row.createdAt,
-      updatedAt: row.updatedAt,
+  export function add(
+    stats: Shape | null,
+    rating: Pick<PracticeRating.Shape, "rating" | "ratedAt">,
+  ): Shape {
+    const previous = stats ?? {
+      totalAttempts: 0,
+      againCount: 0,
+      hardCount: 0,
+      goodCount: 0,
+      easyCount: 0,
+      lastRating: null,
+      lastRatedAt: null,
     }
+    // Ratings can arrive out of order (e.g. from another device), so the
+    // latest one wins rather than the last one added.
+    const isLatest =
+      previous.lastRatedAt === null ||
+      rating.ratedAt.getTime() >= previous.lastRatedAt.getTime()
+
+    return {
+      totalAttempts: previous.totalAttempts + 1,
+      againCount: previous.againCount + (rating.rating === "again" ? 1 : 0),
+      hardCount: previous.hardCount + (rating.rating === "hard" ? 1 : 0),
+      goodCount: previous.goodCount + (rating.rating === "good" ? 1 : 0),
+      easyCount: previous.easyCount + (rating.rating === "easy" ? 1 : 0),
+      lastRating: isLatest ? rating.rating : previous.lastRating,
+      lastRatedAt: isLatest ? rating.ratedAt : previous.lastRatedAt,
+    }
+  }
+
+  export function fromRatings(
+    ratings: Pick<PracticeRating.Shape, "rating" | "ratedAt">[],
+  ) {
+    return ratings.reduce<Shape | null>(add, null)
   }
 }

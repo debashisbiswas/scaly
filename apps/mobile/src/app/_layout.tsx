@@ -5,6 +5,7 @@ import { useFonts } from "expo-font"
 import { Inter_600SemiBold } from "@expo-google-fonts/inter"
 import { GestureHandlerRootView } from "react-native-gesture-handler"
 
+import { usePracticeRatingsBackfill } from "@/db/backfillPracticeRatings"
 import { useLogDbBootStatus } from "@/db/bootstrap"
 import { useDbMigrations } from "@/db/migrate"
 import { FlowStoreProvider } from "@/providers/FlowStoreProvider"
@@ -21,21 +22,22 @@ export default function RootLayout() {
   })
   const { success, error } = useDbMigrations()
   useLogDbBootStatus({ success, error })
+  const isBackfillDone = usePracticeRatingsBackfill(success)
 
   useEffect(() => {
     const fontsReady = fontsLoaded || Boolean(fontError)
-    const dbReady = success || Boolean(error)
+    const dbReady = (success && isBackfillDone) || Boolean(error)
 
     if (fontsReady && dbReady) {
       SplashScreen.hideAsync()
     }
-  }, [fontsLoaded, fontError, success, error])
+  }, [fontsLoaded, fontError, success, isBackfillDone, error])
 
   if (error) {
     throw error
   }
 
-  if ((!fontsLoaded && !fontError) || !success) {
+  if ((!fontsLoaded && !fontError) || !success || !isBackfillDone) {
     return null
   }
 

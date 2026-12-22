@@ -12,9 +12,10 @@ import * as SQLite from "expo-sqlite"
 
 import { api, apiUrl } from "@/api"
 import { authClient, signInWithApple } from "@/api/auth"
-import { Flow } from "@/core/flows"
-import { Exercise } from "@/core/flows/exercise"
-import { ExercisePracticeStats } from "@/core/flows/exercisePracticeStats"
+import { Flow, expandFlowDraftToExerciseSpecs } from "@/core/flows"
+import { PracticeData } from "@/core/flows/practiceData"
+import { PracticeRating } from "@/core/flows/practiceRating"
+import { PracticeSession } from "@/core/flows/practiceSession"
 import {
   FlowLibraryCard,
   type FlowMasterySummary,
@@ -24,7 +25,7 @@ import { useFlowStore } from "@/providers/FlowStoreProvider"
 
 type LibraryTab = "saved" | "premade"
 
-const RATING_SCORES: Record<ExercisePracticeStats.Rating, number> = {
+const RATING_SCORES: Record<PracticeRating.Rating, number> = {
   easy: 100,
   good: 80,
   hard: 45,
@@ -120,17 +121,13 @@ async function signInWithAppleFromMenu() {
 }
 
 async function loadFlowMastery(flow: Flow): Promise<FlowMasterySummary> {
-  const exercises = await Exercise.list(flow.id)
-
-  if (exercises.length === 0) {
-    return { kind: "new" }
-  }
-
-  const stats = await ExercisePracticeStats.listByExerciseIDs(
-    exercises.map((exercise) => exercise.id),
+  const specs = expandFlowDraftToExerciseSpecs(flow.config)
+  const queue = PracticeSession.buildQueue(
+    specs,
+    await PracticeData.listRatings(specs),
   )
-  const ratings = stats
-    .map((stat) => stat.lastRating)
+  const ratings = queue
+    .map((exercise) => exercise.stats?.lastRating ?? null)
     .filter((rating) => rating !== null)
 
   if (ratings.length === 0) {

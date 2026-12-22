@@ -24,6 +24,14 @@ export namespace TempoSetting {
     return setting.minBpm
   }
 
+  export function contains(setting: Shape, bpm: number) {
+    if (setting.kind === "single") {
+      return bpm === setting.bpm
+    }
+
+    return bpm >= setting.minBpm && bpm <= setting.maxBpm
+  }
+
   export function expand(setting: Shape): Shape[] {
     if (setting.kind === "single") {
       return [setting]

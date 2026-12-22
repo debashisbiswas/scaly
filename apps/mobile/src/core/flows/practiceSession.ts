@@ -1,10 +1,10 @@
-import type { ExercisePracticeStats } from "./exercisePracticeStats"
+import { ExercisePracticeStats } from "./exercisePracticeStats"
 import { toExerciseKey } from "./exerciseKey"
+import { PracticeRating } from "./practiceRating"
 import type { GeneratedExerciseSpec } from "./service"
 
 export namespace PracticeSession {
   export type PracticeExercise = {
-    id: string | null
     exerciseKey: string
     spec: GeneratedExerciseSpec
     stats: ExercisePracticeStats.Shape | null
@@ -15,38 +15,35 @@ export namespace PracticeSession {
     currentIndex: number
   }
 
-  export type StoredExercise = {
-    id: string
-    exerciseKey: string
-  }
-
   export const empty: Shape = { queue: [], currentIndex: -1 }
 
-  // Joins the exercises a flow can generate with the exercises and stats that
-  // have already been persisted for it.
+  // Pairs the exercises a flow can generate with the stats from their ratings.
   export function buildQueue(
     specs: GeneratedExerciseSpec[],
-    storedExercises: StoredExercise[],
-    storedStats: ExercisePracticeStats.Shape[],
+    ratings: PracticeRating.Shape[],
   ): PracticeExercise[] {
-    const exerciseIdByKey = new Map(
-      storedExercises.map((exercise) => [exercise.exerciseKey, exercise.id]),
-    )
-    const statsByExerciseId = new Map(
-      storedStats.map((stats) => [stats.exerciseId, stats]),
-    )
+    const ratingsByExercise = new Map<string, PracticeRating.Shape[]>()
 
-    return specs.map((spec) => {
-      const exerciseKey = toExerciseKey(spec)
-      const id = exerciseIdByKey.get(exerciseKey) ?? null
+    for (const rating of ratings) {
+      const key = PracticeRating.exerciseKey(rating)
+      const group = ratingsByExercise.get(key)
 
-      return {
-        id,
-        exerciseKey,
-        spec,
-        stats: id !== null ? (statsByExerciseId.get(id) ?? null) : null,
+      if (group) {
+        group.push(rating)
+      } else {
+        ratingsByExercise.set(key, [rating])
       }
-    })
+    }
+
+    return specs.map((spec) => ({
+      exerciseKey: toExerciseKey(spec),
+      spec,
+      stats: ExercisePracticeStats.fromRatings(
+        (ratingsByExercise.get(PracticeRating.exerciseKey(spec)) ?? []).filter(
+          (rating) => PracticeRating.matches(rating, spec),
+        ),
+      ),
+    }))
   }
 
   export function start(
@@ -63,18 +60,21 @@ export namespace PracticeSession {
     return session.queue[session.currentIndex] ?? null
   }
 
-  // Records a persisted rating on the matching queue item. Matching by key
-  // rather than index keeps this correct if the queue changed while saving.
+  // Adds a persisted rating to every queue item it counts toward. Matching by
+  // exercise rather than index keeps this correct if the queue changed while
+  // saving.
   export function applyRating(
     session: Shape,
-    storedExercise: StoredExercise,
-    stats: ExercisePracticeStats.Shape,
+    rating: PracticeRating.Shape,
   ): Shape {
     return {
       ...session,
       queue: session.queue.map((exercise) =>
-        exercise.exerciseKey === storedExercise.exerciseKey
-          ? { ...exercise, id: storedExercise.id, stats }
+        PracticeRating.matches(rating, exercise.spec)
+          ? {
+              ...exercise,
+              stats: ExercisePracticeStats.add(exercise.stats, rating),
+            }
           : exercise,
       ),
     }
@@ -115,7 +115,7 @@ export namespace PracticeSession {
       }))
       .filter((candidate) => candidate.index !== currentIndex)
     const unseenCandidates = nonCurrentCandidates.filter(
-      (candidate) => candidate.exercise.id === null,
+      (candidate) => candidate.exercise.stats === null,
     )
 
     const weightedCandidates =

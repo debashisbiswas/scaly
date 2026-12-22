@@ -1,7 +1,8 @@
 import { describe, expect, test } from "vitest"
 
-import type { ExercisePracticeStats } from "@/core/flows/exercisePracticeStats"
+import { ExercisePracticeStats } from "@/core/flows/exercisePracticeStats"
 import { toExerciseKey } from "@/core/flows/exerciseKey"
+import { PracticeRating } from "@/core/flows/practiceRating"
 import { PracticeSession } from "@/core/flows/practiceSession"
 import type { GeneratedExerciseSpec } from "@/core/flows/service"
 
@@ -17,25 +18,28 @@ function spec(overrides: Partial<GeneratedExerciseSpec> = {}) {
   } as GeneratedExerciseSpec
 }
 
-function stats(
-  exerciseId: string,
-  overrides: Partial<ExercisePracticeStats.Shape> = {},
-): ExercisePracticeStats.Shape {
-  const now = new Date(0)
+let nextRatingId = 0
 
+function rating(
+  ratedSpec: GeneratedExerciseSpec,
+  overrides: Partial<PracticeRating.Shape> = {},
+): PracticeRating.Shape {
   return {
-    exerciseId,
-    totalAttempts: 1,
-    againCount: 0,
-    hardCount: 0,
-    goodCount: 1,
-    easyCount: 0,
-    lastRating: "good",
-    lastRatedAt: now,
-    createdAt: now,
-    updatedAt: now,
+    ...PracticeRating.create(
+      ratedSpec,
+      { flowId: "flow_1", rating: "good" },
+      new Date(1_000),
+      `rating_${nextRatingId++}`,
+    ),
     ...overrides,
   }
+}
+
+function stats(value: PracticeRating.Rating = "good") {
+  return ExercisePracticeStats.add(null, {
+    rating: value,
+    ratedAt: new Date(1_000),
+  })
 }
 
 function item(
@@ -45,7 +49,6 @@ function item(
   const itemSpec = spec({ key })
 
   return {
-    id: null,
     exerciseKey: toExerciseKey(itemSpec),
     spec: itemSpec,
     stats: null,
@@ -54,44 +57,73 @@ function item(
 }
 
 describe("buildQueue", () => {
-  test("joins specs with stored exercises and their stats", () => {
+  test("attaches stats from each exercise's ratings", () => {
     const c = spec({ key: "C" })
     const g = spec({ key: "G" })
-    const cStats = stats("ex_c")
 
     const queue = PracticeSession.buildQueue(
       [c, g],
-      [{ id: "ex_c", exerciseKey: toExerciseKey(c) }],
-      [cStats],
+      [
+        rating(c, { rating: "hard", ratedAt: new Date(1_000) }),
+        rating(c, { rating: "easy", ratedAt: new Date(2_000) }),
+      ],
     )
 
-    expect(queue).toEqual([
-      { id: "ex_c", exerciseKey: toExerciseKey(c), spec: c, stats: cStats },
-      { id: null, exerciseKey: toExerciseKey(g), spec: g, stats: null },
+    expect(queue[0]).toMatchObject({
+      exerciseKey: toExerciseKey(c),
+      spec: c,
+      stats: {
+        totalAttempts: 2,
+        hardCount: 1,
+        easyCount: 1,
+        lastRating: "easy",
+      },
+    })
+    expect(queue[1]).toEqual({
+      exerciseKey: toExerciseKey(g),
+      spec: g,
+      stats: null,
+    })
+  })
+
+  test("splits ratings between tempo buckets by bpm", () => {
+    const slow = spec({ tempo: { kind: "range", minBpm: 80, maxBpm: 83 } })
+    const fast = spec({ tempo: { kind: "range", minBpm: 84, maxBpm: 87 } })
+
+    const queue = PracticeSession.buildQueue(
+      [slow, fast],
+      [rating(slow), rating(slow), rating(fast)],
+    )
+
+    expect(queue.map((exercise) => exercise.stats?.totalAttempts)).toEqual([
+      2, 1,
     ])
   })
 
-  test("leaves stats null for a stored exercise without stats", () => {
-    const c = spec()
+  test("shares ratings across clefs and flows", () => {
+    const bass = spec({ clef: "bass" })
 
     const [exercise] = PracticeSession.buildQueue(
-      [c],
-      [{ id: "ex_c", exerciseKey: toExerciseKey(c) }],
-      [],
+      [bass],
+      [rating(spec({ clef: "treble" }), { flowId: "other_flow" })],
     )
 
-    expect(exercise).toMatchObject({ id: "ex_c", stats: null })
+    expect(exercise?.stats?.totalAttempts).toBe(1)
   })
 
-  test("ignores stored exercises the flow no longer generates", () => {
+  test("ignores ratings for other exercises", () => {
     const queue = PracticeSession.buildQueue(
       [spec({ key: "C" })],
-      [{ id: "ex_old", exerciseKey: toExerciseKey(spec({ key: "F#" })) }],
-      [stats("ex_old")],
+      [
+        rating(spec({ key: "F#" })),
+        rating(spec({ mode: "minor" })),
+        rating(spec({ startOctave: 5 })),
+        rating(spec({ octaves: 2 })),
+        rating(spec({ tempo: { kind: "single", bpm: 96 } })),
+      ],
     )
 
-    expect(queue).toHaveLength(1)
-    expect(queue[0]).toMatchObject({ id: null, stats: null })
+    expect(queue[0]?.stats).toBeNull()
   })
 })
 
@@ -113,19 +145,22 @@ describe("start", () => {
 })
 
 describe("applyRating", () => {
-  test("updates the matching exercise and leaves the rest alone", () => {
-    const c = item({ key: "C" })
+  test("adds the rating to the matching exercise and leaves the rest alone", () => {
+    const c = item({ key: "C", stats: stats("hard") })
     const g = item({ key: "G" })
     const session = { queue: [c, g], currentIndex: 0 }
-    const cStats = stats("ex_c")
 
     const next = PracticeSession.applyRating(
       session,
-      { id: "ex_c", exerciseKey: c.exerciseKey },
-      cStats,
+      rating(c.spec, { rating: "good", ratedAt: new Date(2_000) }),
     )
 
-    expect(next.queue[0]).toEqual({ ...c, id: "ex_c", stats: cStats })
+    expect(next.queue[0]?.stats).toMatchObject({
+      totalAttempts: 2,
+      hardCount: 1,
+      goodCount: 1,
+      lastRating: "good",
+    })
     expect(next.queue[1]).toBe(g)
     expect(next.currentIndex).toBe(0)
     expect(session.queue[0]).toBe(c)
@@ -136,9 +171,9 @@ describe("advance", () => {
   test("never repeats the current exercise", () => {
     const session = {
       queue: [
-        item({ key: "C", id: "ex_c", stats: stats("ex_c") }),
-        item({ key: "G", id: "ex_g", stats: stats("ex_g") }),
-        item({ key: "D", id: "ex_d", stats: stats("ex_d") }),
+        item({ key: "C", stats: stats() }),
+        item({ key: "G", stats: stats() }),
+        item({ key: "D", stats: stats() }),
       ],
       currentIndex: 1,
     }
@@ -151,8 +186,8 @@ describe("advance", () => {
   test("prefers exercises that have never been rated", () => {
     const session = {
       queue: [
-        item({ key: "C", id: "ex_c", stats: stats("ex_c") }),
-        item({ key: "G", id: "ex_g", stats: stats("ex_g") }),
+        item({ key: "C", stats: stats() }),
+        item({ key: "G", stats: stats() }),
         item({ key: "D" }),
       ],
       currentIndex: 0,
@@ -172,11 +207,15 @@ describe("advance", () => {
 
 describe("getExercisePracticeWeight", () => {
   test("weights harder exercises above easier ones", () => {
-    const hard = stats("a", { hardCount: 3, goodCount: 0, totalAttempts: 3 })
-    const easy = stats("b", { easyCount: 3, goodCount: 0, totalAttempts: 3 })
+    const ratedThreeTimes = (value: PracticeRating.Rating) =>
+      ExercisePracticeStats.fromRatings(
+        [1, 2, 3].map((time) => ({ rating: value, ratedAt: new Date(time) })),
+      )
 
-    expect(PracticeSession.getExercisePracticeWeight(hard)).toBeGreaterThan(
-      PracticeSession.getExercisePracticeWeight(easy),
+    expect(
+      PracticeSession.getExercisePracticeWeight(ratedThreeTimes("hard")),
+    ).toBeGreaterThan(
+      PracticeSession.getExercisePracticeWeight(ratedThreeTimes("easy")),
     )
   })
 })

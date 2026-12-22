@@ -27,7 +27,7 @@ import { SafeAreaView } from "react-native-safe-area-context"
 import ExerciseSummaryPanel from "@/components/ExerciseSummaryPanel"
 import PracticeStaff from "@/components/PracticeStaff"
 import { getExerciseDefinitionByMode } from "@/core/flows"
-import { ExercisePracticeStats } from "@/core/flows/exercisePracticeStats"
+import { PracticeRating } from "@/core/flows/practiceRating"
 import { useFlowStore } from "@/providers/FlowStoreProvider"
 import { createMetronome } from "@/core/metronome"
 import { createDrone } from "@/core/drone"
@@ -205,7 +205,7 @@ function TopBarButton(props: {
 }
 
 function DifficultyButtons(props: {
-  onRate: (rating: ExercisePracticeStats.Rating) => void
+  onRate: (rating: PracticeRating.Rating) => void
   disabled?: boolean
 }) {
   const buttons = [
@@ -495,7 +495,7 @@ export default function Practice() {
   const octaveCount = exercise.spec.octaves
   const exerciseDefinition = getExerciseDefinitionByMode(exercise.spec.mode)
 
-  const handleRate = async (rating: ExercisePracticeStats.Rating) => {
+  const handleRate = async (rating: PracticeRating.Rating) => {
     if (isSavingRating) {
       return
     }
@@ -503,21 +503,24 @@ export default function Practice() {
     setIsSavingRating(true)
 
     try {
-      const { exercise: storedExercise, stats } =
-        await PracticeData.persistRating(flowId, exercise.spec, rating)
+      const practiceRating = await PracticeData.persistRating(
+        flowId,
+        exercise.spec,
+        rating,
+      )
 
       console.log("[practice] rating persisted", {
         flowId: flowId,
-        exerciseId: storedExercise.id,
-        exerciseKey: storedExercise.exerciseKey,
+        ratingId: practiceRating.id,
+        exerciseKey: exercise.exerciseKey,
+        bpm: practiceRating.bpm,
         rating,
-        totalAttempts: stats.totalAttempts,
         action: "advance_to_next_exercise",
       })
 
       setSession((previous) =>
         PracticeSession.advance(
-          PracticeSession.applyRating(previous, storedExercise, stats),
+          PracticeSession.applyRating(previous, practiceRating),
         ),
       )
     } catch (error) {

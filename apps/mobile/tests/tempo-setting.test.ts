@@ -42,4 +42,22 @@ describe("TempoSetting", () => {
       ).toBe(108)
     })
   })
+
+  describe("contains", () => {
+    it("matches a single tempo exactly", () => {
+      const setting = { kind: "single", bpm: 96 } as const
+
+      expect(TempoSetting.contains(setting, 96)).toBe(true)
+      expect(TempoSetting.contains(setting, 97)).toBe(false)
+    })
+
+    it("includes both ends of a range", () => {
+      const setting = { kind: "range", minBpm: 108, maxBpm: 111 } as const
+
+      expect(TempoSetting.contains(setting, 107)).toBe(false)
+      expect(TempoSetting.contains(setting, 108)).toBe(true)
+      expect(TempoSetting.contains(setting, 111)).toBe(true)
+      expect(TempoSetting.contains(setting, 112)).toBe(false)
+    })
+  })
 })
