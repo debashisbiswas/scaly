@@ -6,6 +6,23 @@ export namespace PracticeRating {
 
   export type Rating = (typeof RATINGS)[number]
 
+  // Everything the app needs to know about each rating, so changing the set
+  // of ratings happens here. Old ratings stay in the log forever, so a rating
+  // that is no longer offered still needs a definition to be read.
+  //   difficulty: how hard the exercise was, from 0 (easy) to 1 (failed).
+  //     Drives how often the exercise comes back.
+  //   mastery: the 0-100 score a flow gets when this was an exercise's
+  //     latest rating.
+  export const DEFINITIONS: Record<
+    Rating,
+    { label: string; color: string; difficulty: number; mastery: number }
+  > = {
+    again: { label: "Again", color: "#9199a6", difficulty: 1, mastery: 15 },
+    hard: { label: "Hard", color: "#ef4f57", difficulty: 0.7, mastery: 45 },
+    good: { label: "Good", color: "#f2ba19", difficulty: 0.2, mastery: 80 },
+    easy: { label: "Easy", color: "#18b57b", difficulty: 0, mastery: 100 },
+  }
+
   // What makes two exercises the same: the notes that are played. Clef and
   // tempo are left out; tempo is recorded per rating as bpm.
   export type Exercise = Pick<

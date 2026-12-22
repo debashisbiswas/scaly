@@ -1,13 +1,10 @@
-import type { PracticeRating } from "./practiceRating"
+import { PracticeRating } from "./practiceRating"
 
 // Per-exercise totals, derived from the rating log rather than stored.
 export namespace ExercisePracticeStats {
   export type Shape = {
     totalAttempts: number
-    againCount: number
-    hardCount: number
-    goodCount: number
-    easyCount: number
+    counts: Record<PracticeRating.Rating, number>
     lastRating: PracticeRating.Rating | null
     lastRatedAt: Date | null
   }
@@ -18,10 +15,7 @@ export namespace ExercisePracticeStats {
   ): Shape {
     const previous = stats ?? {
       totalAttempts: 0,
-      againCount: 0,
-      hardCount: 0,
-      goodCount: 0,
-      easyCount: 0,
+      counts: emptyCounts(),
       lastRating: null,
       lastRatedAt: null,
     }
@@ -33,13 +27,30 @@ export namespace ExercisePracticeStats {
 
     return {
       totalAttempts: previous.totalAttempts + 1,
-      againCount: previous.againCount + (rating.rating === "again" ? 1 : 0),
-      hardCount: previous.hardCount + (rating.rating === "hard" ? 1 : 0),
-      goodCount: previous.goodCount + (rating.rating === "good" ? 1 : 0),
-      easyCount: previous.easyCount + (rating.rating === "easy" ? 1 : 0),
+      counts: {
+        ...previous.counts,
+        [rating.rating]: previous.counts[rating.rating] + 1,
+      },
       lastRating: isLatest ? rating.rating : previous.lastRating,
       lastRatedAt: isLatest ? rating.ratedAt : previous.lastRatedAt,
     }
+  }
+
+  // The average difficulty of the ratings, from 0 (all easy) to 1 (all
+  // failed).
+  export function difficultyRatio(stats: Shape) {
+    if (stats.totalAttempts <= 0) {
+      return 0
+    }
+
+    const totalDifficulty = PracticeRating.RATINGS.reduce(
+      (sum, rating) =>
+        sum +
+        stats.counts[rating] * PracticeRating.DEFINITIONS[rating].difficulty,
+      0,
+    )
+
+    return totalDifficulty / stats.totalAttempts
   }
 
   export function fromRatings(
@@ -47,4 +58,10 @@ export namespace ExercisePracticeStats {
   ) {
     return ratings.reduce<Shape | null>(add, null)
   }
+}
+
+function emptyCounts() {
+  return Object.fromEntries(
+    PracticeRating.RATINGS.map((rating) => [rating, 0]),
+  ) as Record<PracticeRating.Rating, number>
 }

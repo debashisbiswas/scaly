@@ -2,6 +2,7 @@ import {
   GeneratedExerciseSpec,
   getExerciseDefinitionByMode,
 } from "@/core/flows"
+import { PracticeRating } from "@/core/flows/practiceRating"
 import { PracticeSession } from "@/core/flows/practiceSession"
 import { Ionicons } from "@expo/vector-icons"
 import { useState, useEffect } from "react"
@@ -241,86 +242,30 @@ export function DebugPracticeQueueSidebar(props: {
                       gap: 6,
                     }}
                   >
-                    <View
-                      style={{
-                        minWidth: 72,
-                        paddingHorizontal: 8,
-                        paddingVertical: 4,
-                        borderRadius: 999,
-                        backgroundColor: "#9199a6",
-                        alignItems: "center",
-                      }}
-                    >
-                      <Text
+                    {PracticeRating.RATINGS.map((rating) => (
+                      <View
+                        key={rating}
                         style={{
-                          color: "#fff",
-                          fontSize: 11,
-                          fontWeight: "700",
+                          minWidth: 72,
+                          paddingHorizontal: 8,
+                          paddingVertical: 4,
+                          borderRadius: 999,
+                          backgroundColor:
+                            PracticeRating.DEFINITIONS[rating].color,
+                          alignItems: "center",
                         }}
                       >
-                        {stats?.againCount ?? 0}
-                      </Text>
-                    </View>
-                    <View
-                      style={{
-                        minWidth: 72,
-                        paddingHorizontal: 8,
-                        paddingVertical: 4,
-                        borderRadius: 999,
-                        backgroundColor: "#ef4f57",
-                        alignItems: "center",
-                      }}
-                    >
-                      <Text
-                        style={{
-                          color: "#fff",
-                          fontSize: 11,
-                          fontWeight: "700",
-                        }}
-                      >
-                        {stats?.hardCount ?? 0}
-                      </Text>
-                    </View>
-                    <View
-                      style={{
-                        minWidth: 72,
-                        paddingHorizontal: 8,
-                        paddingVertical: 4,
-                        borderRadius: 999,
-                        backgroundColor: "#f2ba19",
-                        alignItems: "center",
-                      }}
-                    >
-                      <Text
-                        style={{
-                          color: "#fff",
-                          fontSize: 11,
-                          fontWeight: "700",
-                        }}
-                      >
-                        {stats?.goodCount ?? 0}
-                      </Text>
-                    </View>
-                    <View
-                      style={{
-                        minWidth: 72,
-                        paddingHorizontal: 8,
-                        paddingVertical: 4,
-                        borderRadius: 999,
-                        backgroundColor: "#18b57b",
-                        alignItems: "center",
-                      }}
-                    >
-                      <Text
-                        style={{
-                          color: "#fff",
-                          fontSize: 11,
-                          fontWeight: "700",
-                        }}
-                      >
-                        {stats?.easyCount ?? 0}
-                      </Text>
-                    </View>
+                        <Text
+                          style={{
+                            color: "#fff",
+                            fontSize: 11,
+                            fontWeight: "700",
+                          }}
+                        >
+                          {stats?.counts[rating] ?? 0}
+                        </Text>
+                      </View>
+                    ))}
                     <View
                       style={{
                         minWidth: 72,

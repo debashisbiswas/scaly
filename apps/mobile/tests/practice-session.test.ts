@@ -74,8 +74,7 @@ describe("buildQueue", () => {
       spec: c,
       stats: {
         totalAttempts: 2,
-        hardCount: 1,
-        easyCount: 1,
+        counts: { hard: 1, easy: 1 },
         lastRating: "easy",
       },
     })
@@ -157,8 +156,7 @@ describe("applyRating", () => {
 
     expect(next.queue[0]?.stats).toMatchObject({
       totalAttempts: 2,
-      hardCount: 1,
-      goodCount: 1,
+      counts: { hard: 1, good: 1 },
       lastRating: "good",
     })
     expect(next.queue[1]).toBe(g)

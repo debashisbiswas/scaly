@@ -208,12 +208,10 @@ function DifficultyButtons(props: {
   onRate: (rating: PracticeRating.Rating) => void
   disabled?: boolean
 }) {
-  const buttons = [
-    { label: "Again", color: "#9199a6", rating: "again" as const },
-    { label: "Hard", color: "#ef4f57", rating: "hard" as const },
-    { label: "Good", color: "#f2ba19", rating: "good" as const },
-    { label: "Easy", color: "#18b57b", rating: "easy" as const },
-  ]
+  const buttons = PracticeRating.RATINGS.map((rating) => ({
+    rating,
+    ...PracticeRating.DEFINITIONS[rating],
+  }))
 
   const buttonSize = 70
 

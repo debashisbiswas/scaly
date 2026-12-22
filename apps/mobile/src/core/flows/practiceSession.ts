@@ -151,12 +151,12 @@ export namespace PracticeSession {
       return 2.25
     }
 
-    const total = stats.totalAttempts
-    const difficultyRatio =
-      (stats.againCount * 1 + stats.hardCount * 0.7 + stats.goodCount * 0.2) /
-      total
-    const familiarityBoost = Math.min(1, 4 / Math.sqrt(total + 1))
+    const familiarityBoost = Math.min(1, 4 / Math.sqrt(stats.totalAttempts + 1))
 
-    return 0.5 + difficultyRatio * 2.2 + familiarityBoost
+    return (
+      0.5 +
+      ExercisePracticeStats.difficultyRatio(stats) * 2.2 +
+      familiarityBoost
+    )
   }
 }

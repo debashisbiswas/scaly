@@ -25,13 +25,6 @@ import { useFlowStore } from "@/providers/FlowStoreProvider"
 
 type LibraryTab = "saved" | "premade"
 
-const RATING_SCORES: Record<PracticeRating.Rating, number> = {
-  easy: 100,
-  good: 80,
-  hard: 45,
-  again: 15,
-}
-
 const liquidGlassAvailable = isLiquidGlassAvailable()
 const db = SQLite.openDatabaseSync("scaly.db")
 
@@ -135,7 +128,7 @@ async function loadFlowMastery(flow: Flow): Promise<FlowMasterySummary> {
   }
 
   const totalScore = ratings.reduce(
-    (sum, rating) => sum + RATING_SCORES[rating],
+    (sum, rating) => sum + PracticeRating.DEFINITIONS[rating].mastery,
     0,
   )
   const percent = Math.round(totalScore / ratings.length)

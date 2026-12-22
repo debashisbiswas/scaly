@@ -49,10 +49,7 @@ describe("LegacyPracticeStats", () => {
 
       expect(ExercisePracticeStats.fromRatings(ratings)).toEqual({
         totalAttempts: 10,
-        againCount: 2,
-        hardCount: 3,
-        goodCount: 1,
-        easyCount: 4,
+        counts: { again: 2, hard: 3, good: 1, easy: 4 },
         lastRating: "hard",
         lastRatedAt: new Date(10_000),
       })

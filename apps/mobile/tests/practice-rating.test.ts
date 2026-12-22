@@ -57,10 +57,7 @@ describe("ExercisePracticeStats", () => {
         ]),
       ).toEqual({
         totalAttempts: 3,
-        againCount: 1,
-        hardCount: 1,
-        goodCount: 1,
-        easyCount: 0,
+        counts: { again: 1, hard: 1, good: 1, easy: 0 },
         lastRating: "good",
         lastRatedAt: new Date(4),
       })
