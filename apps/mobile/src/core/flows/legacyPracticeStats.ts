@@ -93,7 +93,7 @@ export namespace LegacyPracticeStats {
     }
 
     return ordered.map((rating, index) => ({
-      id: `legacy_${row.exerciseId}_${index}`,
+      id: `${PracticeRating.LEGACY_ID_PREFIX}${row.exerciseId}_${index}`,
       key: row.key,
       mode: row.mode as GeneratedExerciseSpec["mode"],
       startOctave: row.startOctave,

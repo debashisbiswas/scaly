@@ -86,6 +86,11 @@ export function expandFlowDraftToExerciseSpecs(
 
   for (const tonicNote of tonicNotes) {
     const tonicKey = Note.fullName(tonicNote)
+    // TODO: Minor modes never generate C# minor. Db minor (8 flats) is
+    // dropped here and the "Db" option has no C# spelling to fall back on.
+    // Likely fix: when a spelling has too many accidentals, use its
+    // enharmonic (Db minor -> C# minor), skipping duplicates. Also consider
+    // G# minor over Ab minor.
     const reasonableModes = getReasonableModes(tonicKey)
 
     for (const mode of canonicalModes) {

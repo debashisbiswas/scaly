@@ -37,6 +37,12 @@ export namespace PracticeData {
     return rows.map(serialize).filter((rating) => rating !== null)
   }
 
+  export async function listAllRatings() {
+    const rows = await db.select().from(practiceRatings)
+
+    return rows.map(serialize).filter((rating) => rating !== null)
+  }
+
   export async function loadQueue(flow: Flow) {
     const specs = expandFlowDraftToExerciseSpecs(flow.config)
     const ratings = await listRatings(specs)

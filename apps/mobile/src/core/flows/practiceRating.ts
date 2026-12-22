@@ -90,6 +90,16 @@ export namespace PracticeRating {
     ratedAt: Date
   }
 
+  // Ratings migrated from the old stats table have IDs with this prefix.
+  // Their timestamps are reconstructed, so anything about when practice
+  // happened should leave them out. Outlives the migration code: the entries
+  // stay in the log.
+  export const LEGACY_ID_PREFIX = "legacy_"
+
+  export function hasRealTimestamp(rating: Pick<Shape, "id">) {
+    return !rating.id.startsWith(LEGACY_ID_PREFIX)
+  }
+
   export function isRating(value: unknown): value is Rating {
     return RATINGS.includes(value as Rating)
   }

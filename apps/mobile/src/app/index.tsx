@@ -302,6 +302,25 @@ export default function FlowLibrary() {
             {!selectMode ? (
               <View style={{ width: 42, height: 42, marginBottom: 5 }}>
                 <PanelIconButton
+                  accessibilityLabel="Stats"
+                  onPress={() => router.push("/stats")}
+                >
+                  <SymbolView
+                    name={{ ios: "chart.bar.fill" }}
+                    fallback={
+                      <Ionicons name="bar-chart" color="#334155" size={20} />
+                    }
+                    size={18}
+                    tintColor="#334155"
+                    weight="semibold"
+                  />
+                </PanelIconButton>
+              </View>
+            ) : null}
+
+            {!selectMode ? (
+              <View style={{ width: 42, height: 42, marginBottom: 5 }}>
+                <PanelIconButton
                   accessibilityLabel="New flow"
                   onPress={() => router.push("/flow-builder")}
                 >
