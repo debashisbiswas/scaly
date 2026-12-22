@@ -1,3 +1,4 @@
+import { getNetworkStateAsync } from "expo-network"
 import Storage from "expo-sqlite/kv-store"
 import { useEffect, useSyncExternalStore } from "react"
 import { AppState } from "react-native"
@@ -10,6 +11,7 @@ import type { SyncStatus } from "./syncStatus"
 
 // Waits for a burst of ratings to settle before syncing them
 const SOON_DELAY_MS = 5000
+const FOREGROUND_POLL_INTERVAL_MS = 30_000
 
 const IDLE: SyncStatus = { syncing: false, lastSyncedAt: null, failing: false }
 
@@ -18,9 +20,8 @@ function lastSyncedStorageKey(userId: string) {
 }
 
 // Syncs in the background: on launch and sign-in, whenever the app comes back to
-// the foreground, and shortly after local changes. Failures are only logged; the
-// next trigger retries, and nothing is lost meanwhile since everything is
-// saved locally first.
+// the foreground, shortly after local changes, and periodically while active
+// and online. The next trigger retries failures; changes are saved locally first.
 export namespace BackgroundSync {
   let userId: string | null = null
   let running = false
@@ -145,13 +146,55 @@ export function useBackgroundSync() {
   }, [userId])
 
   useEffect(() => {
+    if (!userId) {
+      return
+    }
+
+    let pollTimer: ReturnType<typeof setInterval> | null = null
+
+    function startPolling() {
+      if (pollTimer !== null) {
+        return
+      }
+
+      const timer = setInterval(async () => {
+        const network = await getNetworkStateAsync().catch(() => null)
+        if (
+          pollTimer === timer &&
+          AppState.currentState === "active" &&
+          network?.isConnected &&
+          network.isInternetReachable !== false
+        ) {
+          BackgroundSync.request()
+        }
+      }, FOREGROUND_POLL_INTERVAL_MS)
+      pollTimer = timer
+    }
+
+    function stopPolling() {
+      if (pollTimer !== null) {
+        clearInterval(pollTimer)
+        pollTimer = null
+      }
+    }
+
     const subscription = AppState.addEventListener("change", (state) => {
       if (state === "active") {
         BackgroundSync.request()
+        startPolling()
+      } else {
+        stopPolling()
       }
     })
-    return () => subscription.remove()
-  }, [])
+    if (AppState.currentState === "active") {
+      startPolling()
+    }
+
+    return () => {
+      stopPolling()
+      subscription.remove()
+    }
+  }, [userId])
 }
 
 export function useSyncStatus() {

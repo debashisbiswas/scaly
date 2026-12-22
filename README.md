@@ -92,9 +92,9 @@ routes or tables.
 ## Sync
 
 Everything is saved on the device first and synced in the background once
-signed in: on launch and sign-in, when the app returns to the foreground, and
-a few seconds after a local change. The home screen's ⋯ menu shows when it
-last synced.
+signed in: on launch and sign-in, when the app returns to the foreground,
+a few seconds after a local change, and every 30 seconds while the app is in
+the foreground and online. The home screen's ⋯ menu shows when it last synced.
 
 - **Practice ratings** are an append-only log. Syncing is a union: the device
   pushes ratings the server lacks and pulls new ones by a server-assigned
