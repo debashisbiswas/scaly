@@ -204,6 +204,9 @@ function TopBarButton(props: {
   )
 }
 
+const SIDE_COLUMN_WIDTH = 74
+const EXERCISE_AREA_GAP = 10
+
 function DifficultyButtons(props: {
   onRate: (rating: PracticeRating.Rating) => void
   disabled?: boolean
@@ -591,7 +594,7 @@ export default function Practice() {
           style={{
             flex: 1,
             flexDirection: "row",
-            gap: 10,
+            gap: EXERCISE_AREA_GAP,
             paddingVertical: 8,
             marginBottom: 12,
           }}
@@ -616,7 +619,7 @@ export default function Practice() {
 
           <View
             style={{
-              width: 74,
+              width: SIDE_COLUMN_WIDTH,
               gap: 14,
               alignItems: "center",
               alignSelf: "center",
@@ -655,7 +658,10 @@ export default function Practice() {
           </View>
         </View>
 
-        <DifficultyButtons onRate={handleRate} disabled={isSavingRating} />
+        {/* Inset by the side column so the buttons center under the exercise. */}
+        <View style={{ marginRight: SIDE_COLUMN_WIDTH + EXERCISE_AREA_GAP }}>
+          <DifficultyButtons onRate={handleRate} disabled={isSavingRating} />
+        </View>
       </View>
 
       <Modal
