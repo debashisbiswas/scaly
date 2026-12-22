@@ -5,6 +5,15 @@ import type { GeneratedExerciseSpec } from "./service"
 // exercises) into rating log entries. Remove once the legacy tables are
 // dropped.
 export namespace LegacyPracticeStats {
+  // The ratings the old stats table counted, in reconstruction order.
+  const LEGACY_RATINGS = ["again", "hard", "good", "easy"] as const
+
+  type LegacyRating = (typeof LEGACY_RATINGS)[number]
+
+  function isLegacyRating(value: unknown): value is LegacyRating {
+    return LEGACY_RATINGS.includes(value as LegacyRating)
+  }
+
   export type Row = {
     exerciseId: string
     flowId: string
@@ -49,13 +58,13 @@ export namespace LegacyPracticeStats {
   // reconstructed.
   export function toRatings(row: Row): PracticeRating.Shape[] {
     const bpm = playedBpm(row)
-    const counts: Record<PracticeRating.Rating, number> = {
+    const counts: Record<LegacyRating, number> = {
       again: Math.max(0, row.againCount),
       hard: Math.max(0, row.hardCount),
       good: Math.max(0, row.goodCount),
       easy: Math.max(0, row.easyCount),
     }
-    const total = PracticeRating.RATINGS.reduce(
+    const total = LEGACY_RATINGS.reduce(
       (sum, rating) => sum + counts[rating],
       0,
     )
@@ -67,7 +76,7 @@ export namespace LegacyPracticeStats {
     const end = (row.lastRatedAt ?? row.updatedAt).getTime()
     const start = Math.min(row.createdAt.getTime(), end)
     const lastRating =
-      PracticeRating.isRating(row.lastRating) && counts[row.lastRating] > 0
+      isLegacyRating(row.lastRating) && counts[row.lastRating] > 0
         ? row.lastRating
         : null
 
@@ -75,7 +84,7 @@ export namespace LegacyPracticeStats {
       counts[lastRating] -= 1
     }
 
-    const ordered = PracticeRating.RATINGS.flatMap((rating) =>
+    const ordered: LegacyRating[] = LEGACY_RATINGS.flatMap((rating) =>
       Array.from({ length: counts[rating] }, () => rating),
     )
 

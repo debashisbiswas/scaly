@@ -37,8 +37,14 @@ describe("PracticeRating", () => {
     })
   })
 
+  describe("SELECTABLE_RATINGS", () => {
+    it("offers miss and pass", () => {
+      expect(PracticeRating.SELECTABLE_RATINGS).toEqual(["miss", "pass"])
+    })
+  })
+
   describe("isRating", () => {
-    it("accepts only the four ratings", () => {
+    it("accepts only known ratings", () => {
       expect(PracticeRating.RATINGS.every(PracticeRating.isRating)).toBe(true)
       expect(PracticeRating.isRating("medium")).toBe(false)
       expect(PracticeRating.isRating(null)).toBe(false)
@@ -57,7 +63,7 @@ describe("ExercisePracticeStats", () => {
         ]),
       ).toEqual({
         totalAttempts: 3,
-        counts: { again: 1, hard: 1, good: 1, easy: 0 },
+        counts: { miss: 0, pass: 0, again: 1, hard: 1, good: 1, easy: 0 },
         lastRating: "good",
         lastRatedAt: new Date(4),
       })

@@ -208,7 +208,7 @@ function DifficultyButtons(props: {
   onRate: (rating: PracticeRating.Rating) => void
   disabled?: boolean
 }) {
-  const buttons = PracticeRating.RATINGS.map((rating) => ({
+  const buttons = PracticeRating.SELECTABLE_RATINGS.map((rating) => ({
     rating,
     ...PracticeRating.DEFINITIONS[rating],
   }))
@@ -225,7 +225,9 @@ function DifficultyButtons(props: {
     >
       {buttons.map((button) => (
         <Pressable
-          key={button.label}
+          key={button.rating}
+          accessibilityRole="button"
+          accessibilityLabel={button.label}
           disabled={props.disabled}
           style={{
             width: buttonSize,
@@ -238,9 +240,13 @@ function DifficultyButtons(props: {
           }}
           onPress={() => props.onRate(button.rating)}
         >
-          <Text style={{ color: "#fff", fontWeight: "700" }}>
-            {button.label}
-          </Text>
+          {button.icon ? (
+            <Ionicons name={button.icon} size={34} color="#fff" />
+          ) : (
+            <Text style={{ color: "#fff", fontWeight: "700" }}>
+              {button.label}
+            </Text>
+          )}
         </Pressable>
       ))}
     </View>
