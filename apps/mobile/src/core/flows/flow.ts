@@ -1,4 +1,4 @@
-import { desc, eq, inArray } from "drizzle-orm"
+import { and, asc, eq, inArray, isNull } from "drizzle-orm"
 import * as Crypto from "expo-crypto"
 
 import { LocalAccount } from "@/api/localAccount"
@@ -10,6 +10,7 @@ import {
   getFlowCreationErrorMessage,
 } from "./service"
 import { FlowDraft } from "./flow-draft"
+import { FlowOrder } from "./flowOrder"
 
 export namespace Flow2 {
   export type Shape = {
@@ -52,10 +53,17 @@ export namespace Flow2 {
     const userId = await LocalAccount.userId()
 
     await db.transaction(async (tx) => {
+      // New flows go first
+      const existing = await tx
+        .select({ position: flows.position })
+        .from(flows)
+        .where(isNull(flows.deletedAt))
+
       await tx.insert(flows).values({
         id: flowId,
         name: name.trim(),
         configJson: JSON.stringify(draft),
+        position: FlowOrder.first(existing.map((row) => row.position)),
         createdAt: now,
         updatedAt: now,
         userId,
@@ -104,6 +112,7 @@ export namespace Flow2 {
         name: name.trim(),
         configJson: nextConfigJson,
         updatedAt: now,
+        syncedAt: null,
       })
       .where(eq(flows.id, flowId))
 
@@ -115,24 +124,60 @@ export namespace Flow2 {
   }
 
   export async function deleteByID(id: string) {
-    await db.delete(flows).where(eq(flows.id, id))
+    await deleteByIDs([id])
   }
 
-  export async function deleteByIDs(ids: string[]) {
+  // Soft deletes, leaving tombstones for sync to carry to other devices
+  export async function deleteByIDs(ids: string[], now = new Date()) {
     if (ids.length === 0) {
       return
     }
 
-    await db.delete(flows).where(inArray(flows.id, ids))
+    await db
+      .update(flows)
+      .set({ deletedAt: now, updatedAt: now, syncedAt: null })
+      .where(inArray(flows.id, ids))
+  }
+
+  // Saves a new display order. Normally only the moved flow changes, so it's
+  // the only one that syncs.
+  export async function reorder(orderedIds: string[], now = new Date()) {
+    const rows = await db
+      .select({ id: flows.id, position: flows.position })
+      .from(flows)
+      .where(isNull(flows.deletedAt))
+    const current = rows
+      .map((row) => ({ id: row.id, position: row.position ?? "" }))
+      .sort(FlowOrder.compare)
+
+    await db.transaction(async (tx) => {
+      for (const { id, position } of FlowOrder.planReorder(
+        current,
+        orderedIds,
+      )) {
+        await tx
+          .update(flows)
+          .set({ position, updatedAt: now, syncedAt: null })
+          .where(eq(flows.id, id))
+      }
+    })
   }
 
   export async function list() {
-    const rows = await db.select().from(flows).orderBy(desc(flows.updatedAt))
+    const rows = await db
+      .select()
+      .from(flows)
+      .where(isNull(flows.deletedAt))
+      .orderBy(asc(flows.position), asc(flows.id))
     return rows.map(serialize)
   }
 
   export async function fromID(id: string) {
-    const rows = await db.select().from(flows).where(eq(flows.id, id)).limit(1)
+    const rows = await db
+      .select()
+      .from(flows)
+      .where(and(eq(flows.id, id), isNull(flows.deletedAt)))
+      .limit(1)
     return rows.map(serialize).at(0)
   }
 

@@ -15,6 +15,13 @@
       "when": 1797905578563,
       "tag": "0001_absent_skaar",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797958444783,
+      "tag": "0002_condemned_forgotten_one",
+      "breakpoints": true
     }
   ]
 }

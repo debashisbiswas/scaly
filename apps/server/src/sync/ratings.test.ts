@@ -1,16 +1,16 @@
 import { randomUUID } from "node:crypto"
 import { inArray } from "drizzle-orm"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
-import { app } from "./app"
-import { db } from "./db"
-import { user } from "./db/schema"
+import { app } from "../app"
+import { db } from "../db"
+import { user } from "../db/schema"
 import {
-  parsePush,
+  parseRatingsPush,
   pullRatings,
   pushRatings,
   RATINGS_PAGE_SIZE,
   type WireRating,
-} from "./sync"
+} from "./ratings"
 
 function rating(overrides: Partial<WireRating> = {}): WireRating {
   return {
@@ -27,26 +27,26 @@ function rating(overrides: Partial<WireRating> = {}): WireRating {
   }
 }
 
-describe("parsePush", () => {
+describe("parseRatingsPush", () => {
   it("accepts well-formed ratings, including unknown rating values", () => {
     const ratings = [rating(), rating({ rating: "from-a-newer-app" })]
 
-    expect(parsePush({ ratings })).toEqual(ratings)
+    expect(parseRatingsPush({ ratings })).toEqual(ratings)
   })
 
   it("rejects malformed bodies", () => {
-    expect(parsePush(null)).toBeNull()
-    expect(parsePush({})).toBeNull()
-    expect(parsePush({ ratings: [rating({ bpm: 80.5 })] })).toBeNull()
+    expect(parseRatingsPush(null)).toBeNull()
+    expect(parseRatingsPush({})).toBeNull()
+    expect(parseRatingsPush({ ratings: [rating({ bpm: 80.5 })] })).toBeNull()
     expect(
-      parsePush({ ratings: [rating({ ratedAt: "yesterday" })] }),
+      parseRatingsPush({ ratings: [rating({ ratedAt: "yesterday" })] }),
     ).toBeNull()
-    expect(parsePush({ ratings: [{ ...rating(), id: undefined }] })).toBeNull()
+    expect(parseRatingsPush({ ratings: [{ ...rating(), id: undefined }] })).toBeNull()
   })
 
   it("rejects pushes over the page size", () => {
     expect(
-      parsePush({
+      parseRatingsPush({
         ratings: Array.from({ length: RATINGS_PAGE_SIZE + 1 }, () => rating()),
       }),
     ).toBeNull()

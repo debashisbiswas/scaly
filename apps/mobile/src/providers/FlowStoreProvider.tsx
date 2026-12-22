@@ -7,60 +7,15 @@ import {
   useMemo,
   useState,
 } from "react"
-import Storage from "expo-sqlite/kv-store"
 
 import { CreateFlowResult, Flow, PREMADE_FLOWS } from "@/core/flows"
 import { Flow2 } from "@/core/flows/flow"
 import { FlowDraft } from "@/core/flows/flow-draft"
 import { CachedRange } from "@/core/flows/cached-range"
-
-const FLOW_ORDER_STORAGE_KEY = "flows.order"
+import { BackgroundSync } from "@/sync/backgroundSync"
 
 async function listFlowsInSavedOrder() {
-  const storedFlows = await Flow2.list()
-  let rawOrder: string | null = null
-  let orderedIds: string[] = []
-
-  try {
-    rawOrder = await Storage.getItemAsync(FLOW_ORDER_STORAGE_KEY)
-  } catch (error) {
-    console.warn("[storage] failed to load flow order:", error)
-    return storedFlows
-  }
-
-  if (rawOrder) {
-    try {
-      const parsed = JSON.parse(rawOrder)
-      if (Array.isArray(parsed)) {
-        orderedIds = parsed.filter((id): id is string => typeof id === "string")
-      }
-    } catch {
-      // A corrupt preference should not prevent the flow library from loading.
-    }
-  }
-
-  const flowsById = new Map(storedFlows.map((flow) => [flow.id, flow]))
-  const orderedFlows = orderedIds.flatMap((id) => {
-    const flow = flowsById.get(id)
-    if (!flow) return []
-    flowsById.delete(id)
-    return [flow]
-  })
-  const reconciledFlows = [...flowsById.values(), ...orderedFlows]
-  const reconciledIds = reconciledFlows.map((flow) => flow.id)
-
-  if (JSON.stringify(reconciledIds) !== JSON.stringify(orderedIds)) {
-    try {
-      await Storage.setItemAsync(
-        FLOW_ORDER_STORAGE_KEY,
-        JSON.stringify(reconciledIds),
-      )
-    } catch (error) {
-      console.warn("[storage] failed to reconcile flow order:", error)
-    }
-  }
-
-  return reconciledFlows
+  return Flow2.list()
 }
 
 type FlowStoreContextValue = {
@@ -95,7 +50,9 @@ export function FlowStoreProvider({ children }: PropsWithChildren) {
       }
     }
 
-    loadFlows()
+    void loadFlows()
+    // Picks up flows changed on other devices
+    return BackgroundSync.onPulled(() => void loadFlows())
   }, [])
 
   const updateDraft = useCallback((partial: Partial<FlowDraft.Shape>) => {
@@ -166,6 +123,7 @@ export function FlowStoreProvider({ children }: PropsWithChildren) {
 
       const storedFlows = await listFlowsInSavedOrder()
       setFlows(storedFlows)
+      BackgroundSync.requestSoon()
 
       setDraft(FlowDraft.createEmpty())
 
@@ -213,6 +171,7 @@ export function FlowStoreProvider({ children }: PropsWithChildren) {
 
       const storedFlows = await listFlowsInSavedOrder()
       setFlows(storedFlows)
+      BackgroundSync.requestSoon()
 
       setDraft(FlowDraft.createEmpty())
       setEditingFlow(null)
@@ -240,6 +199,7 @@ export function FlowStoreProvider({ children }: PropsWithChildren) {
 
       const storedFlows = await listFlowsInSavedOrder()
       setFlows(storedFlows)
+      BackgroundSync.requestSoon()
 
       if (editingFlow?.id === id) {
         setDraft(FlowDraft.createEmpty())
@@ -255,6 +215,7 @@ export function FlowStoreProvider({ children }: PropsWithChildren) {
 
       const storedFlows = await listFlowsInSavedOrder()
       setFlows(storedFlows)
+      BackgroundSync.requestSoon()
 
       if (editingFlow && ids.includes(editingFlow.id)) {
         setDraft(FlowDraft.createEmpty())
@@ -278,10 +239,8 @@ export function FlowStoreProvider({ children }: PropsWithChildren) {
       setFlows(reorderedFlows)
 
       try {
-        await Storage.setItemAsync(
-          FLOW_ORDER_STORAGE_KEY,
-          JSON.stringify(reorderedFlows.map((flow) => flow.id)),
-        )
+        await Flow2.reorder(reorderedFlows.map((flow) => flow.id))
+        BackgroundSync.requestSoon()
       } catch (error) {
         setFlows(previousFlows)
         throw error

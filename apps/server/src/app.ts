@@ -24,4 +24,4 @@ export const app = new Hono()
   .route("/sync", sync)
 
 export type AppType = typeof app
-export type { WireRating } from "./sync"
+export type { WireFlow, WireRating } from "./sync"

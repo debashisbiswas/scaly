@@ -10,11 +10,19 @@ export const flows = sqliteTable("flows", {
   id: text("id").primaryKey(),
   name: text("name").notNull(),
   configJson: text("config_json").notNull(),
+  // Fractional index; flows are listed by (position, id). Null only until
+  // the one-time backfill from the old stored order runs.
+  position: text("position"),
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
   updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
   // The account the device's data belonged to when the flow was created, or
   // null if none. Set once; editing a flow doesn't change its owner.
   userId: text("user_id"),
+  // Deleted flows stay as tombstones so the deletion can sync
+  deletedAt: integer("deleted_at", { mode: "timestamp_ms" }),
+  // When this version was last confirmed to be on the server; null after any
+  // local change. Local bookkeeping only, never synced.
+  syncedAt: integer("synced_at", { mode: "timestamp_ms" }),
 })
 
 // Legacy: only read by the practice ratings backfill. Drop in a later release.

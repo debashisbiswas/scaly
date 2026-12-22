@@ -6,6 +6,7 @@ import { Inter_600SemiBold } from "@expo-google-fonts/inter"
 import { GestureHandlerRootView } from "react-native-gesture-handler"
 
 import { useRememberSignedInAccount } from "@/api/auth"
+import { useFlowPositionsBackfill } from "@/db/backfillFlowPositions"
 import { usePracticeRatingsBackfill } from "@/db/backfillPracticeRatings"
 import { useLogDbBootStatus } from "@/db/bootstrap"
 import { useDbMigrations } from "@/db/migrate"
@@ -24,7 +25,9 @@ export default function RootLayout() {
   })
   const { success, error } = useDbMigrations()
   useLogDbBootStatus({ success, error })
-  const isBackfillDone = usePracticeRatingsBackfill(success)
+  const isRatingsBackfillDone = usePracticeRatingsBackfill(success)
+  const isPositionsBackfillDone = useFlowPositionsBackfill(success)
+  const isBackfillDone = isRatingsBackfillDone && isPositionsBackfillDone
   useRememberSignedInAccount()
   useBackgroundSync()
 

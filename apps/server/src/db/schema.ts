@@ -5,6 +5,7 @@ import {
   index,
   integer,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uniqueIndex,
@@ -107,6 +108,34 @@ export const practiceRating = pgTable(
   (table) => [
     uniqueIndex("practice_rating_user_id_id_idx").on(table.userId, table.id),
     index("practice_rating_user_id_seq_idx").on(table.userId, table.seq),
+  ],
+)
+
+// The latest version of each of a user's flows. Deleted flows stay as
+// tombstones (deletedAt set) so the deletion reaches every device. The newest
+// updatedAt wins when two devices edit the same flow.
+export const flow = pgTable(
+  "flow",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    id: text("id").notNull(),
+    name: text("name").notNull(),
+    // The app's flow config, stored as sent; the server never reads it
+    configJson: text("config_json").notNull(),
+    // Fractional index; flows are listed by (position, id). Moving a flow
+    // only changes its own position.
+    position: text("position").notNull(),
+    createdAt: timestamp("created_at").notNull(),
+    updatedAt: timestamp("updated_at").notNull(),
+    deletedAt: timestamp("deleted_at"),
+    // Takes a new value on every change; the pull cursor
+    seq: bigserial("seq", { mode: "number" }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.userId, table.id] }),
+    index("flow_user_id_seq_idx").on(table.userId, table.seq),
   ],
 )
 

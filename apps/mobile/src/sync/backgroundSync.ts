@@ -4,6 +4,7 @@ import { AppState } from "react-native"
 
 import { authClient } from "@/api/auth"
 
+import { syncFlows } from "./flowsSync"
 import { syncPracticeRatings } from "./ratingsSync"
 import type { SyncStatus } from "./syncStatus"
 
@@ -17,7 +18,7 @@ function lastSyncedStorageKey(userId: string) {
 }
 
 // Syncs in the background: on launch and sign-in, whenever the app comes back to
-// the foreground, and shortly after new ratings. Failures are only logged; the
+// the foreground, and shortly after local changes. Failures are only logged; the
 // next trigger retries, and nothing is lost meanwhile since everything is
 // saved locally first.
 export namespace BackgroundSync {
@@ -85,7 +86,7 @@ export namespace BackgroundSync {
     }, SOON_DELAY_MS)
   }
 
-  // Runs whenever a sync brings in ratings from another device, so screens
+  // Runs whenever a sync brings in changes from another device, so screens
   // can reload what they show.
   export function onPulled(listener: () => void) {
     pullListeners.add(listener)
@@ -99,8 +100,11 @@ export namespace BackgroundSync {
     setStatus({ syncing: true })
 
     try {
-      const result = await syncPracticeRatings(id)
-      console.log("[sync] practice ratings synced", result)
+      // Flows first, so pulled ratings find the flows they were made in
+      const flowsResult = await syncFlows(id)
+      console.log("[sync] flows synced", flowsResult)
+      const ratingsResult = await syncPracticeRatings(id)
+      console.log("[sync] practice ratings synced", ratingsResult)
 
       const syncedAt = new Date()
       await Storage.setItemAsync(
@@ -111,7 +115,7 @@ export namespace BackgroundSync {
         setStatus({ lastSyncedAt: syncedAt, failing: false })
       }
 
-      if (result.pulled > 0) {
+      if (flowsResult.pulled > 0 || ratingsResult.pulled > 0) {
         pullListeners.forEach((listener) => listener())
       }
     } catch (error) {
