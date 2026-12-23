@@ -7,6 +7,7 @@ import Animated, {
   runOnJS,
   scrollTo,
   SharedValue,
+  useAnimatedReaction,
   useAnimatedRef,
   useAnimatedScrollHandler,
   useAnimatedStyle,
@@ -16,6 +17,7 @@ import Animated, {
 
 type Identifiable = { id: string }
 type Positions = Record<string, number>
+const moveTiming = { duration: 160, easing: Easing.out(Easing.cubic) }
 
 type SortableGridProps<T extends Identifiable> = {
   data: T[]
@@ -46,11 +48,10 @@ function SortableGridItem<T extends Identifiable>({
   item,
   initialIndex,
   itemCount,
-  itemWidth,
   itemHeight,
   columnGap,
   rowGap,
-  containerWidth,
+  gridWidth,
   positions,
   scrollOffset,
   scrollRef,
@@ -66,11 +67,10 @@ function SortableGridItem<T extends Identifiable>({
   item: T
   initialIndex: number
   itemCount: number
-  itemWidth: number
   itemHeight: number
   columnGap: number
   rowGap: number
-  containerWidth: number
+  gridWidth: SharedValue<number>
   positions: SharedValue<Positions>
   scrollOffset: SharedValue<number>
   scrollRef: ReturnType<typeof useAnimatedRef<ScrollView>>
@@ -88,6 +88,12 @@ function SortableGridItem<T extends Identifiable>({
   const translationY = useSharedValue(0)
   const startIndex = useSharedValue(initialIndex)
   const startScrollOffset = useSharedValue(0)
+  // Keep a native layout anchor so the card's width and column are resolved
+  // together, even before onLayout reports the grid width to JavaScript.
+  const [baseColumn] = useState(() => initialIndex % 2)
+  const rowStride = itemHeight + rowGap
+  const cardX = useSharedValue(0)
+  const cardY = useSharedValue(Math.floor(initialIndex / 2) * rowStride)
 
   const gesture = Gesture.Pan()
     .enabled(enabled)
@@ -126,13 +132,13 @@ function SortableGridItem<T extends Identifiable>({
 
       const startColumn = startIndex.value % 2
       const startRow = Math.floor(startIndex.value / 2)
-      const centerX =
-        startColumn * (itemWidth + columnGap) +
-        event.translationX +
-        itemWidth / 2
+      const columnStride = (gridWidth.value + columnGap) / 2
       const centerY =
         startRow * (itemHeight + rowGap) + translationY.value + itemHeight / 2
-      const column = centerX < containerWidth / 2 ? 0 : 1
+      const column =
+        startColumn * columnStride + event.translationX < columnStride / 2
+          ? 0
+          : 1
       const row = Math.max(0, Math.floor(centerY / (itemHeight + rowGap)))
       const targetIndex = Math.min(itemCount - 1, row * 2 + column)
       const currentIndex = positions.value[item.id] ?? initialIndex
@@ -166,16 +172,47 @@ function SortableGridItem<T extends Identifiable>({
       runOnJS(onDragEnd)()
     })
 
-  const animatedStyle = useAnimatedStyle(() => {
-    const index = positions.value[item.id] ?? initialIndex
-    const column = index % 2
-    const row = Math.floor(index / 2)
-    const targetX = column * (itemWidth + columnGap)
-    const targetY = row * (itemHeight + rowGap)
+  useAnimatedReaction(
+    () => {
+      const dragging = active.value
+      const index = dragging
+        ? startIndex.value
+        : (positions.value[item.id] ?? initialIndex)
+      const columnStride = (gridWidth.value + columnGap) / 2
+      return {
+        dragging,
+        columnStride,
+        rowStride,
+        x:
+          ((index % 2) - baseColumn) * columnStride +
+          (dragging ? translationX.value : 0),
+        y:
+          Math.floor(index / 2) * rowStride +
+          (dragging ? translationY.value : 0),
+      }
+    },
+    (next, previous) => {
+      // Layout measurements can settle after mount. Only animate slot changes
+      // and drag releases, not changes to the grid geometry itself.
+      if (
+        !previous ||
+        next.dragging ||
+        next.columnStride !== previous.columnStride
+      ) {
+        cardX.value = next.x
+      } else if (next.x !== previous.x) {
+        cardX.value = withTiming(next.x, moveTiming)
+      }
+      if (!previous || next.dragging || next.rowStride !== previous.rowStride) {
+        cardY.value = next.y
+      } else if (next.y !== previous.y) {
+        cardY.value = withTiming(next.y, moveTiming)
+      }
+    },
+  )
 
+  const animatedStyle = useAnimatedStyle(() => {
     if (active.value) {
-      const originColumn = startIndex.value % 2
-      const originRow = Math.floor(startIndex.value / 2)
       return {
         zIndex: 10,
         elevation: 10,
@@ -184,13 +221,8 @@ function SortableGridItem<T extends Identifiable>({
         shadowRadius: 12,
         shadowOffset: { width: 0, height: 7 },
         transform: [
-          {
-            translateX:
-              originColumn * (itemWidth + columnGap) + translationX.value,
-          },
-          {
-            translateY: originRow * (itemHeight + rowGap) + translationY.value,
-          },
+          { translateX: cardX.value },
+          { translateY: cardY.value },
           { scale: 1.025 },
         ],
       }
@@ -201,18 +233,8 @@ function SortableGridItem<T extends Identifiable>({
       elevation: 0,
       shadowOpacity: 0,
       transform: [
-        {
-          translateX: withTiming(targetX, {
-            duration: 160,
-            easing: Easing.out(Easing.cubic),
-          }),
-        },
-        {
-          translateY: withTiming(targetY, {
-            duration: 160,
-            easing: Easing.out(Easing.cubic),
-          }),
-        },
+        { translateX: cardX.value },
+        { translateY: cardY.value },
         { scale: withTiming(1, { duration: 130 }) },
       ],
     }
@@ -224,9 +246,11 @@ function SortableGridItem<T extends Identifiable>({
         style={[
           {
             position: "absolute",
-            left: 0,
+            left: baseColumn === 0 ? 0 : "50%",
+            right: baseColumn === 0 ? "50%" : 0,
+            marginLeft: baseColumn === 0 ? 0 : columnGap / 2,
+            marginRight: baseColumn === 0 ? columnGap / 2 : 0,
             top: 0,
-            width: itemWidth,
             height: itemHeight,
           },
           animatedStyle,
@@ -252,9 +276,9 @@ export function SortableGrid<T extends Identifiable>({
 }: SortableGridProps<T>) {
   const viewportRef = useRef<ComponentRef<typeof View>>(null)
   const scrollRef = useAnimatedRef<ScrollView>()
-  const [viewportWidth, setViewportWidth] = useState(0)
   const [draggingId, setDraggingId] = useState<string | null>(null)
   const positions = useSharedValue<Positions>(positionsFor(data))
+  const gridWidth = useSharedValue(0)
   const scrollOffset = useSharedValue(0)
   const viewportTop = useSharedValue(0)
   const viewportHeight = useSharedValue(0)
@@ -272,13 +296,10 @@ export function SortableGrid<T extends Identifiable>({
   const rows = Math.ceil(data.length / 2)
   const gridHeight =
     rows === 0 ? 0 : rows * itemHeight + Math.max(0, rows - 1) * rowGap
-  const containerWidth = viewportWidth - 2 * contentHorizontalPadding
-  const itemWidth = (containerWidth - columnGap) / 2
   const contentHeight = contentTopPadding + gridHeight + contentBottomPadding
 
   function measureViewport(event: LayoutChangeEvent) {
-    const { width, height } = event.nativeEvent.layout
-    setViewportWidth(width)
+    const { height } = event.nativeEvent.layout
     viewportHeight.value = height
     viewportRef.current?.measureInWindow((_x, y) => {
       viewportTop.value = y
@@ -312,34 +333,36 @@ export function SortableGrid<T extends Identifiable>({
           overflow: draggingId ? "visible" : "hidden",
         }}
       >
-        <View style={{ height: gridHeight, overflow: "visible" }}>
-          {itemWidth > 0
-            ? data.map((item, index) => (
-                <SortableGridItem
-                  key={item.id}
-                  item={item}
-                  initialIndex={index}
-                  itemCount={data.length}
-                  itemWidth={itemWidth}
-                  itemHeight={itemHeight}
-                  columnGap={columnGap}
-                  rowGap={rowGap}
-                  containerWidth={containerWidth}
-                  positions={positions}
-                  scrollOffset={scrollOffset}
-                  scrollRef={scrollRef}
-                  viewportTop={viewportTop}
-                  viewportHeight={viewportHeight}
-                  contentHeight={contentHeight}
-                  enabled={enabled}
-                  onDragStart={setDraggingId}
-                  onDragEnd={() => setDraggingId(null)}
-                  onDrop={commitPositions}
-                >
-                  {renderItem(item)}
-                </SortableGridItem>
-              ))
-            : null}
+        <View
+          style={{ height: gridHeight, overflow: "visible" }}
+          onLayout={(event) => {
+            gridWidth.value = event.nativeEvent.layout.width
+          }}
+        >
+          {data.map((item, index) => (
+            <SortableGridItem
+              key={item.id}
+              item={item}
+              initialIndex={index}
+              itemCount={data.length}
+              itemHeight={itemHeight}
+              columnGap={columnGap}
+              rowGap={rowGap}
+              gridWidth={gridWidth}
+              positions={positions}
+              scrollOffset={scrollOffset}
+              scrollRef={scrollRef}
+              viewportTop={viewportTop}
+              viewportHeight={viewportHeight}
+              contentHeight={contentHeight}
+              enabled={enabled}
+              onDragStart={setDraggingId}
+              onDragEnd={() => setDraggingId(null)}
+              onDrop={commitPositions}
+            >
+              {renderItem(item)}
+            </SortableGridItem>
+          ))}
         </View>
       </Animated.ScrollView>
     </View>
